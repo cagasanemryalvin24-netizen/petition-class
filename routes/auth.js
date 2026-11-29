@@ -2,6 +2,7 @@ const router = require("express").Router();
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const { requireAuth } = require("../middleware/auth");
 
 router.post("/register", async (req, res) => {
   try {
@@ -41,6 +42,51 @@ router.post("/login", async (req, res) => {
   } catch (e) {
     res.status(500).json({ message: "Server error." });
   }
+});
+
+
+router.get("/me", requireAuth, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).select("-passwordHash -failedLogins -lockUntil");
+    if (!user) return res.status(404).json({ message: "Account not found." });
+    res.json({ user });
+  } catch (e) { res.status(500).json({ message: "Server error." }); }
+});
+
+router.patch("/me", requireAuth, async (req, res) => {
+  try {
+    const { fullName, email, profilePicture, bio, program, yearLevel } = req.body;
+    if (!fullName?.trim() || !email?.trim())
+      return res.status(400).json({ message: "Name and email are required." });
+    const normalizedEmail = email.trim().toLowerCase();
+    const existing = await User.findOne({ email: normalizedEmail, _id: { $ne: req.user.id } });
+    if (existing) return res.status(409).json({ message: "That email is already in use." });
+    const picture = (profilePicture || "").trim();
+    if (picture && !/^https?:\\/\\//i.test(picture))
+      return res.status(400).json({ message: "Profile picture must be a valid HTTP or HTTPS image URL." });
+    const user = await User.findByIdAndUpdate(req.user.id, {
+      fullName: fullName.trim(), email: normalizedEmail,
+      profilePicture: picture, bio: (bio || "").trim().slice(0, 300),
+      program: (program || "").trim(), yearLevel: (yearLevel || "").trim()
+    }, { new: true, runValidators: true }).select("-passwordHash -failedLogins -lockUntil");
+    if (!user) return res.status(404).json({ message: "Account not found." });
+    res.json({ message: "Profile updated successfully.", user });
+  } catch (e) { res.status(500).json({ message: "Server error." }); }
+});
+
+router.patch("/me/password", requireAuth, async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword || newPassword.length < 8)
+      return res.status(400).json({ message: "Enter your current password and a new password with at least 8 characters." });
+    const user = await User.findById(req.user.id);
+    if (!user) return res.status(404).json({ message: "Account not found." });
+    const matches = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!matches) return res.status(400).json({ message: "Your current password is incorrect." });
+    user.passwordHash = await bcrypt.hash(newPassword, 10);
+    await user.save();
+    res.json({ message: "Password changed successfully. Please log in again." });
+  } catch (e) { res.status(500).json({ message: "Server error." }); }
 });
 
 module.exports = router;
