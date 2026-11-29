@@ -7,6 +7,7 @@ const cors = require("cors");
 
 const app = express();
 app.use(cors());
+app.use("/api/auth", express.json({ limit: "1mb" }));
 app.use(express.json());
 app.use(express.static("public"));
 app.get("/", (req, res) => res.redirect("/login.html"));

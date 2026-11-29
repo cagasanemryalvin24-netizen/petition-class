@@ -61,9 +61,14 @@ router.patch("/me", requireAuth, async (req, res) => {
     const normalizedEmail = email.trim().toLowerCase();
     const existing = await User.findOne({ email: normalizedEmail, _id: { $ne: req.user.id } });
     if (existing) return res.status(409).json({ message: "That email is already in use." });
+    if (profilePicture != null && typeof profilePicture !== "string")
+      return res.status(400).json({ message: "Profile picture must be an image URL or uploaded image." });
     const picture = (profilePicture || "").trim();
-    if (picture && !/^https?:\\/\\//i.test(picture))
-      return res.status(400).json({ message: "Profile picture must be a valid HTTP or HTTPS image URL." });
+    const isHttpUrl = /^https?:\/\//i.test(picture);
+    const isUploadedJpeg = picture.length <= 500_000 &&
+      /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(picture);
+    if (picture && !isHttpUrl && !isUploadedJpeg)
+      return res.status(400).json({ message: "Profile picture must be a valid image URL or uploaded image." });
     const user = await User.findByIdAndUpdate(req.user.id, {
       fullName: fullName.trim(), email: normalizedEmail,
       profilePicture: picture, bio: (bio || "").trim().slice(0, 300),

@@ -82,7 +82,7 @@
         <form id="profileForm" class="student-panel profile-panel">
           <div class="profile-photo-row">
             <img id="profilePreview" class="profile-photo" alt="Student profile picture" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='60' fill='%23eaf0fb'/%3E%3Ctext x='60' y='73' font-size='48' text-anchor='middle' fill='%2314305f'%3E%3F%3C/text%3E%3C/svg%3E">
-            <div><strong>Profile Picture</strong><p class="profile-hint">Choose a JPG, PNG, or WebP image. It will be resized before saving.</p><input id="profileImage" type="file" accept="image/jpeg,image/png,image/webp"></div>
+            <div><strong>Profile Picture</strong><p class="profile-hint">Choose an image up to 5 MB. It will be resized before saving.</p><input id="profileImage" type="file" accept="image/*"></div>
           </div>
           <div class="form-grid">
             <label>Full Name<input id="profileName" required maxlength="100"></label>
@@ -188,9 +188,15 @@
       const file = event.target.files[0];
       if (!file) return;
       const message = document.getElementById("profileMessage");
-      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      if (file.size > 5 * 1024 * 1024) {
         message.className = "msg";
-        message.textContent = "Choose a JPG, PNG, or WebP image.";
+        message.textContent = "Choose an image up to 5 MB.";
+        event.target.value = "";
+        return;
+      }
+      if (file.type && !file.type.startsWith("image/")) {
+        message.className = "msg";
+        message.textContent = "Choose a valid image file.";
         event.target.value = "";
         return;
       }
