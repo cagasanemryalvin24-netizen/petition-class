@@ -32,6 +32,7 @@
       <button class="sidebar-link active" data-section="petitions" onclick="showSection('petitions')"><span>▤</span> My Petitions</button>
       <button class="sidebar-link" data-section="submit" onclick="showSection('submit')"><span>＋</span> Submit Petition</button>
       <button class="sidebar-link" data-section="notifications" onclick="showSection('notifications')"><span>♧</span> Notifications <span id="sidebarUnread" class="sidebar-unread" hidden>0</span></button>
+      <button class="sidebar-link" data-section="profile" onclick="showSection('profile')"><span>◎</span> My Profile</button>
       <div class="sidebar-bottom">
         <div class="sidebar-help"><strong>Need an update?</strong><small>Check your petition history to follow its progress.</small></div>
         <button class="sidebar-link logout-link" type="button" onclick="logout()"><span>↪</span> Log out</button>
@@ -75,6 +76,37 @@
         <div class="page-heading"><div><p class="eyebrow">UPDATES</p><h1>Notifications</h1><p>Stay informed about changes to your petitions.</p></div><button class="secondary" type="button" onclick="loadNotes()">Refresh</button></div>
         <div class="student-panel"><div class="panel-heading"><div><h2>Recent Activity</h2><p>New and previous messages from the petition system.</p></div></div><div id="notes" class="notification-page-list">Loading notifications...</div></div>
       </section>
+
+      <section id="profileSection" class="student-view" hidden>
+        <div class="page-heading"><div><p class="eyebrow">ACCOUNT SETTINGS</p><h1>My Profile</h1><p>Manage your personal information and account security.</p></div></div>
+        <form id="profileForm" class="student-panel profile-panel">
+          <div class="profile-photo-row">
+            <img id="profilePreview" class="profile-photo" alt="Student profile picture" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='60' fill='%23eaf0fb'/%3E%3Ctext x='60' y='73' font-size='48' text-anchor='middle' fill='%2314305f'%3E%3F%3C/text%3E%3C/svg%3E">
+            <div><strong>Profile Picture</strong><p class="profile-hint">Choose a JPG, PNG, or WebP image. It will be resized before saving.</p><input id="profileImage" type="file" accept="image/jpeg,image/png,image/webp"></div>
+          </div>
+          <div class="form-grid">
+            <label>Full Name<input id="profileName" required maxlength="100"></label>
+            <label>Email Address<input id="profileEmail" type="email" required maxlength="150"></label>
+            <label>Program<input id="profileProgram" placeholder="e.g. BS Information Technology" maxlength="100"></label>
+            <label>Year Level<input id="profileYear" placeholder="e.g. 3rd Year" maxlength="30"></label>
+          </div>
+          <label class="profile-bio-label">About Me<textarea id="profileBio" rows="4" maxlength="300" placeholder="Write a short introduction about yourself (up to 300 characters)."></textarea></label>
+          <div class="form-actions"><button type="submit">Save Profile</button></div>
+          <p id="profileMessage" role="status"></p>
+        </form>
+
+        <form id="passwordForm" class="student-panel password-panel">
+          <h2>Change Password</h2>
+          <p class="profile-hint">For your security, enter your current password before choosing a new one.</p>
+          <div class="form-grid">
+            <label>Current Password<input id="currentPassword" type="password" autocomplete="current-password" required></label>
+            <label>New Password<input id="newPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+            <label>Confirm New Password<input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+          </div>
+          <div class="form-actions"><button type="submit">Update Password</button></div>
+          <p id="passwordMessage" role="status"></p>
+        </form>
+      </section>
     </main>
   </div>
 
@@ -95,7 +127,8 @@
       const sections = {
         petitions: document.getElementById("petitionsSection"),
         submit: document.getElementById("submitSection"),
-        notifications: document.getElementById("notificationsSection")
+        notifications: document.getElementById("notificationsSection"),
+        profile: document.getElementById("profileSection")
       };
       Object.entries(sections).forEach(([key, element]) => { element.hidden = key !== section; });
       document.querySelectorAll(".sidebar-link[data-section]").forEach(button => {
@@ -104,7 +137,117 @@
       notificationDropdown.hidden = true;
       notificationBell.setAttribute("aria-expanded", "false");
       if (section === "notifications") loadNotes();
+      if (section === "profile") loadProfile();
     }
+
+    let savedProfilePicture = "";
+
+    async function loadProfile() {
+      const message = document.getElementById("profileMessage");
+      try {
+        const result = await api("/auth/me");
+        const user = result.user;
+        document.getElementById("profileName").value = user.fullName || "";
+        document.getElementById("profileEmail").value = user.email || "";
+        document.getElementById("profileProgram").value = user.program || "";
+        document.getElementById("profileYear").value = user.yearLevel || "";
+        document.getElementById("profileBio").value = user.bio || "";
+        savedProfilePicture = user.profilePicture || "";
+        document.getElementById("profilePreview").src = savedProfilePicture || document.getElementById("profilePreview").src;
+        document.getElementById("profileImage").value = "";
+        message.textContent = "";
+      } catch (error) {
+        message.className = "msg";
+        message.textContent = error.message;
+      }
+    }
+
+    function resizeProfileImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Could not read the selected image."));
+        reader.onload = () => {
+          const image = new Image();
+          image.onerror = () => reject(new Error("Please choose a valid image file."));
+          image.onload = () => {
+            const canvas = document.createElement("canvas");
+            const maxSide = 320;
+            const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+            canvas.width = Math.round(image.width * scale);
+            canvas.height = Math.round(image.height * scale);
+            canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", 0.68));
+          };
+          image.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    document.getElementById("profileImage").addEventListener("change", async event => {
+      const file = event.target.files[0];
+      if (!file) return;
+      const message = document.getElementById("profileMessage");
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+        message.className = "msg";
+        message.textContent = "Choose a JPG, PNG, or WebP image.";
+        event.target.value = "";
+        return;
+      }
+      try {
+        savedProfilePicture = await resizeProfileImage(file);
+        document.getElementById("profilePreview").src = savedProfilePicture;
+        message.className = "";
+        message.textContent = "Image ready. Save your profile to apply the change.";
+      } catch (error) {
+        message.className = "msg";
+        message.textContent = error.message;
+      }
+    });
+
+    document.getElementById("profileForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const message = document.getElementById("profileMessage");
+      try {
+        const result = await api("/auth/me", "PATCH", {
+          fullName: document.getElementById("profileName").value,
+          email: document.getElementById("profileEmail").value,
+          program: document.getElementById("profileProgram").value,
+          yearLevel: document.getElementById("profileYear").value,
+          bio: document.getElementById("profileBio").value,
+          profilePicture: savedProfilePicture
+        });
+        savedProfilePicture = result.user.profilePicture || "";
+        message.className = "ok";
+        message.textContent = "Profile updated successfully.";
+      } catch (error) {
+        message.className = "msg";
+        message.textContent = error.message;
+      }
+    });
+
+    document.getElementById("passwordForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const message = document.getElementById("passwordMessage");
+      const newPassword = document.getElementById("newPassword").value;
+      if (newPassword !== document.getElementById("confirmPassword").value) {
+        message.className = "msg";
+        message.textContent = "The new passwords do not match.";
+        return;
+      }
+      try {
+        const result = await api("/auth/me/password", "PATCH", {
+          currentPassword: document.getElementById("currentPassword").value,
+          newPassword
+        });
+        message.className = "ok";
+        message.textContent = result.message;
+        event.target.reset();
+      } catch (error) {
+        message.className = "msg";
+        message.textContent = error.message;
+      }
+    });
 
     async function loadPetitions() {
       try {
