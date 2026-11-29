@@ -1,112 +1,243 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Student - Petition System</title>
-<link rel="stylesheet" href="style.css"></head>
-<body>
-<header><h1>Student Dashboard</h1><button class="secondary" onclick="logout()">Log out</button></header>
-
-<form id="petForm">
-  <h2>Submit a petition</h2>
-  <input id="subjectCode" placeholder="Subject code (e.g. IT315)" required>
-  <input id="subjectName" placeholder="Subject name" required>
-  <input id="semester" placeholder="Semester (e.g. 1st)" required>
-  <input id="academicYear" placeholder="Academic year (e.g. 2026-2027)" required>
-  <textarea id="reason" rows="3" placeholder="Reason for the petition" required></textarea>
-  <textarea id="students" rows="4" placeholder="Participating students, one per line:&#10;studentId, name, program, yearLevel"></textarea>
-  <button type="submit">Submit petition</button>
-  <p id="formMsg"></p>
-</form>
-
-<div class="card"><h2>My petitions</h2>
-  <table><thead><tr><th>Subject</th><th>Term</th><th>Status</th><th>Submitted</th><th></th></tr></thead>
-  <tbody id="rows"></tbody></table>
-  <div id="detail"></div>
-</div>
-
-<div class="card"><h2>Notifications</h2><div id="notes"></div></div>
-
-<script src="common.js"></script>
-<script>
-guard("student");
-
-async function loadPetitions() {
-  const list = await api("/petitions/mine");
-  rows.innerHTML = list.map(p => `<tr>
-    <td>${esc(p.subjectCode)} - ${esc(p.subjectName)}</td>
-    <td>${esc(p.semester)} ${esc(p.academicYear)}</td>
-    <td>${badge(p.status)}</td><td>${fmt(p.createdAt)}</td>
-    <td><button class="secondary" onclick="showDetail('${p._id}')">History</button></td></tr>`).join("")
-    || "<tr><td colspan='5'>No petitions yet.</td></tr>";
-}
-
-async function showDetail(id) {
-  try {
-    const d = await api("/petitions/" + id);
-    const petition = d.petition;
-    const events = [{
-      date: petition.createdAt,
-      title: "Petition submitted",
-      actor: petition.requestedBy?.fullName || "Student",
-      comments: "The petition was successfully submitted.",
-      type: "submitted"
-    }, ...d.approvals.map(a => ({
-      date: a.decidedAt,
-      title: a.decision,
-      actor: a.adminId?.fullName || a.reviewerId?.fullName || (a.stage === 2 ? "Admin" : "Reviewer"),
-      comments: a.comments || "",
-      type: a.stage === 2 ? "admin" : "reviewer"
-    }))];
-
-    detail.innerHTML = `
-      <div class="timeline-header">
-        <h3>${esc(petition.subjectCode)} - ${esc(petition.subjectName)}</h3>
-        <p>Current status: ${badge(petition.status)}</p>
-        <p><b>Participants:</b> ${d.students.map(s => esc(s.studentName)).join(", ") || "None listed"}</p>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Dashboard - Petition Portal</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="student-page">
+  <header class="student-topbar">
+    <div class="student-brand">
+      <span class="student-brand-mark">P</span>
+      <div><strong>Petition Portal</strong><small>Student Workspace</small></div>
+    </div>
+    <div class="topbar-actions">
+      <div class="notification-area">
+        <button class="icon-button" id="notificationBell" type="button" aria-label="Open notifications" aria-expanded="false">
+          <span aria-hidden="true">♧</span><span id="unreadCount" class="notification-count" hidden>0</span>
+        </button>
+        <div id="notificationDropdown" class="notification-dropdown" hidden>
+          <div class="notification-dropdown-head"><strong>Notifications</strong><button type="button" class="text-button" onclick="showSection('notifications')">See all</button></div>
+          <div id="dropdownNotes" class="notification-list"></div>
+        </div>
       </div>
-      <h3>Petition progress</h3>
-      <ol class="petition-timeline">
-        ${events.map((event, index) => `
-          <li class="timeline-event ${event.type}">
-            <div class="timeline-marker"></div>
-            <div class="timeline-content">
-              <strong>${esc(event.title)}</strong>
-              <small>${fmt(event.date)}</small>
+      <button class="topbar-logout" type="button" onclick="logout()">Log out</button>
+    </div>
+  </header>
+
+  <div class="student-layout">
+    <aside class="student-sidebar">
+      <div class="sidebar-label">MENU</div>
+      <button class="sidebar-link active" data-section="petitions" onclick="showSection('petitions')"><span>▤</span> My Petitions</button>
+      <button class="sidebar-link" data-section="submit" onclick="showSection('submit')"><span>＋</span> Submit Petition</button>
+      <button class="sidebar-link" data-section="notifications" onclick="showSection('notifications')"><span>♧</span> Notifications <span id="sidebarUnread" class="sidebar-unread" hidden>0</span></button>
+      <div class="sidebar-bottom">
+        <div class="sidebar-help"><strong>Need an update?</strong><small>Check your petition history to follow its progress.</small></div>
+        <button class="sidebar-link logout-link" type="button" onclick="logout()"><span>↪</span> Log out</button>
+      </div>
+    </aside>
+
+    <main class="student-main">
+      <section id="petitionsSection" class="student-view">
+        <div class="page-heading"><div><p class="eyebrow">OVERVIEW</p><h1>My Petitions</h1><p>View and track the petitions you have submitted.</p></div><button type="button" onclick="showSection('submit')">＋ Submit a Petition</button></div>
+        <div class="student-stat-grid">
+          <div class="student-stat"><span>Total petitions</span><strong id="totalPetitions">0</strong></div>
+          <div class="student-stat"><span>Pending</span><strong id="pendingPetitions">0</strong></div>
+          <div class="student-stat"><span>Under review</span><strong id="reviewPetitions">0</strong></div>
+          <div class="student-stat"><span>Completed</span><strong id="completedPetitions">0</strong></div>
+        </div>
+        <div class="student-panel">
+          <div class="panel-heading"><div><h2>Petition List</h2><p>Your submitted petitions and their latest status.</p></div><button class="secondary" type="button" onclick="loadPetitions()">Refresh</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Subject</th><th>Term</th><th>Status</th><th>Submitted</th><th>Action</th></tr></thead><tbody id="rows"><tr><td colspan="5">Loading petitions...</td></tr></tbody></table></div>
+          <div id="detail"></div>
+        </div>
+      </section>
+
+      <section id="submitSection" class="student-view" hidden>
+        <div class="page-heading"><div><p class="eyebrow">NEW REQUEST</p><h1>Submit a Petition</h1><p>Complete the details below to submit a new petition.</p></div></div>
+        <form id="petForm" class="student-panel petition-form">
+          <h2>Petition Information</h2>
+          <div class="form-grid">
+            <label>Subject Code<input id="subjectCode" placeholder="e.g. IT315" required></label>
+            <label>Subject Name<input id="subjectName" placeholder="e.g. Information Assurance" required></label>
+            <label>Semester<input id="semester" placeholder="e.g. 1st" required></label>
+            <label>Academic Year<input id="academicYear" placeholder="e.g. 2026-2027" required></label>
+          </div>
+          <label>Reason for Petition<textarea id="reason" rows="4" placeholder="Explain why this petition is being requested." required></textarea></label>
+          <label>Participating Students <span class="field-hint">(One student per line: studentId, name, program, yearLevel)</span><textarea id="students" rows="5" placeholder="2024-0001, Juan Dela Cruz, BSIT, 3"></textarea></label>
+          <div class="form-actions"><button type="button" class="secondary" onclick="showSection('petitions')">Cancel</button><button type="submit">Submit Petition</button></div>
+          <p id="formMsg" role="status"></p>
+        </form>
+      </section>
+
+      <section id="notificationsSection" class="student-view" hidden>
+        <div class="page-heading"><div><p class="eyebrow">UPDATES</p><h1>Notifications</h1><p>Stay informed about changes to your petitions.</p></div><button class="secondary" type="button" onclick="loadNotes()">Refresh</button></div>
+        <div class="student-panel"><div class="panel-heading"><div><h2>Recent Activity</h2><p>New and previous messages from the petition system.</p></div></div><div id="notes" class="notification-page-list">Loading notifications...</div></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+  <script src="common.js"></script>
+  <script>
+    guard("student");
+
+    const rowsEl = document.getElementById("rows");
+    const detailEl = document.getElementById("detail");
+    const notesEl = document.getElementById("notes");
+    const dropdownNotesEl = document.getElementById("dropdownNotes");
+    const notificationBell = document.getElementById("notificationBell");
+    const notificationDropdown = document.getElementById("notificationDropdown");
+    let knownNotificationIds = null;
+
+    function showSection(section) {
+      const sections = {
+        petitions: document.getElementById("petitionsSection"),
+        submit: document.getElementById("submitSection"),
+        notifications: document.getElementById("notificationsSection")
+      };
+      Object.entries(sections).forEach(([key, element]) => { element.hidden = key !== section; });
+      document.querySelectorAll(".sidebar-link[data-section]").forEach(button => {
+        button.classList.toggle("active", button.dataset.section === section);
+      });
+      notificationDropdown.hidden = true;
+      notificationBell.setAttribute("aria-expanded", "false");
+      if (section === "notifications") loadNotes();
+    }
+
+    async function loadPetitions() {
+      try {
+        const list = await api("/petitions/mine");
+        rowsEl.innerHTML = list.map(p => `<tr>
+          <td><strong>${esc(p.subjectCode)}</strong><small class="table-subtitle">${esc(p.subjectName)}</small></td>
+          <td>${esc(p.semester)} ${esc(p.academicYear)}</td>
+          <td>${badge(p.status)}</td><td>${fmt(p.createdAt)}</td>
+          <td><button class="secondary" type="button" onclick="showDetail('${p._id}')">View History</button></td></tr>`).join("")
+          || "<tr><td colspan='5' class='empty-state'>You haven't submitted any petitions yet.</td></tr>";
+
+        document.getElementById("totalPetitions").textContent = list.length;
+        document.getElementById("pendingPetitions").textContent = list.filter(p => p.status === "Pending" || p.status === "Returned").length;
+        document.getElementById("reviewPetitions").textContent = list.filter(p => p.status === "Under Review" || p.status === "Endorsed").length;
+        document.getElementById("completedPetitions").textContent = list.filter(p => p.status === "Approved" || p.status === "Rejected").length;
+      } catch (error) {
+        rowsEl.innerHTML = `<tr><td colspan="5" class="msg">${esc(error.message)}</td></tr>`;
+      }
+    }
+
+    async function showDetail(id) {
+      try {
+        const d = await api("/petitions/" + id);
+        const petition = d.petition;
+        const events = [{
+          date: petition.createdAt, title: "Petition submitted",
+          actor: petition.requestedBy?.fullName || "Student",
+          comments: "The petition was successfully submitted.", type: "submitted"
+        }, ...d.approvals.map(a => ({
+          date: a.decidedAt, title: a.decision,
+          actor: a.adminId?.fullName || a.reviewerId?.fullName || (a.stage === 2 ? "Admin" : "Reviewer"),
+          comments: a.comments || "", type: a.stage === 2 ? "admin" : "reviewer"
+        }))];
+
+        detailEl.innerHTML = `
+          <div class="timeline-header">
+            <div class="panel-heading"><div><p class="eyebrow">PETITION HISTORY</p><h3>${esc(petition.subjectCode)} - ${esc(petition.subjectName)}</h3></div><button class="secondary" type="button" onclick="document.getElementById('detail').innerHTML=''">Close</button></div>
+            <p>Current status: ${badge(petition.status)}</p>
+            <p><b>Participants:</b> ${d.students.map(s => esc(s.studentName)).join(", ") || "None listed"}</p>
+          </div>
+          <h3>Petition Progress</h3>
+          <ol class="petition-timeline">${events.map(event => `
+            <li class="timeline-event ${event.type}"><div class="timeline-marker"></div><div class="timeline-content">
+              <strong>${esc(event.title)}</strong><small>${fmt(event.date)}</small>
               <p class="timeline-actor">By: ${esc(event.actor)}</p>
               ${event.comments ? `<p class="timeline-comments">${esc(event.comments)}</p>` : ""}
-            </div>
-          </li>`).join("")}
-      </ol>
-      <p class="timeline-current">Latest petition status: ${badge(petition.status)}</p>
-    `;
-    detail.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  } catch (e) {
-    detail.innerHTML = `<p class="msg">${esc(e.message)}</p>`;
-  }
-}
+            </div></li>`).join("")}
+          </ol>
+          <p class="timeline-current">Latest petition status: ${badge(petition.status)}</p>`;
+        detailEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      } catch (error) { detailEl.innerHTML = `<p class="msg">${esc(error.message)}</p>`; }
+    }
 
-async function loadNotes() {
-  const list = await api("/notifications");
-  notes.innerHTML = list.map(n => `<p class="${n.isRead ? "" : "unread"}">${esc(n.message)}
-    <small>(${fmt(n.createdAt)})</small>
-    ${n.isRead ? "" : `<button class="secondary" onclick="markRead('${n._id}')">Mark read</button>`}</p>`).join("")
-    || "No notifications.";
-}
-async function markRead(id) { await api(`/notifications/${id}/read`, "PATCH"); loadNotes(); }
+    function notificationMarkup(n, compact = false) {
+      return `<div class="notification-item ${n.isRead ? "" : "unread"}">
+        <span class="notification-dot"></span><div class="notification-copy"><p>${esc(n.message)}</p><small>${fmt(n.createdAt)}</small></div>
+        ${n.isRead ? "" : `<button class="text-button" type="button" onclick="markRead('${n._id}')">Mark read</button>`}
+      </div>`;
+    }
 
-petForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const studentsList = students.value.split("\n").map(l => l.trim()).filter(Boolean).map(l => {
-    const [studentId, studentName, program, yearLevel] = l.split(",").map(x => x.trim());
-    return { studentId, studentName, program, yearLevel: Number(yearLevel) || undefined };
-  });
-  try {
-    await api("/petitions", "POST", {
-      subjectCode: subjectCode.value, subjectName: subjectName.value, semester: semester.value,
-      academicYear: academicYear.value, reason: reason.value, students: studentsList
+    async function loadNotes(checkForNew = false) {
+      try {
+        const list = await api("/notifications");
+        const unread = list.filter(n => !n.isRead).length;
+        document.getElementById("unreadCount").textContent = unread;
+        document.getElementById("unreadCount").hidden = unread === 0;
+        document.getElementById("sidebarUnread").textContent = unread;
+        document.getElementById("sidebarUnread").hidden = unread === 0;
+        notesEl.innerHTML = list.map(n => notificationMarkup(n)).join("") || '<p class="empty-state">You have no notifications yet.</p>';
+        dropdownNotesEl.innerHTML = list.slice(0, 6).map(n => notificationMarkup(n, true)).join("") || '<p class="empty-state">No notifications yet.</p>';
+
+        const currentIds = new Set(list.map(n => n._id));
+        if (knownNotificationIds && checkForNew) {
+          list.filter(n => !knownNotificationIds.has(n._id)).slice(0, 3).forEach(showToast);
+        }
+        knownNotificationIds = currentIds;
+      } catch (error) {
+        notesEl.innerHTML = `<p class="msg">${esc(error.message)}</p>`;
+        dropdownNotesEl.innerHTML = `<p class="msg">${esc(error.message)}</p>`;
+      }
+    }
+
+    function showToast(notification) {
+      const toast = document.createElement("div");
+      toast.className = "notification-toast";
+      toast.innerHTML = `<strong>New notification</strong><p>${esc(notification.message)}</p><small>${fmt(notification.createdAt)}</small>`;
+      document.getElementById("toastContainer").appendChild(toast);
+      setTimeout(() => toast.remove(), 6500);
+    }
+
+    async function markRead(id) {
+      try { await api(`/notifications/${id}/read`, "PATCH"); await loadNotes(); }
+      catch (error) { alert(error.message); }
+    }
+
+    notificationBell.addEventListener("click", () => {
+      notificationDropdown.hidden = !notificationDropdown.hidden;
+      notificationBell.setAttribute("aria-expanded", String(!notificationDropdown.hidden));
+      if (!notificationDropdown.hidden) loadNotes();
     });
-    formMsg.className = "ok"; formMsg.textContent = "Petition submitted.";
-    petForm.reset(); loadPetitions();
-  } catch (err) { formMsg.className = "msg"; formMsg.textContent = err.message; }
-});
+    document.addEventListener("click", event => {
+      if (!event.target.closest(".notification-area")) {
+        notificationDropdown.hidden = true;
+        notificationBell.setAttribute("aria-expanded", "false");
+      }
+    });
 
-loadPetitions(); loadNotes();
-</script></body></html>
+    document.getElementById("petForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const studentsList = document.getElementById("students").value.split("\\n").map(line => line.trim()).filter(Boolean).map(line => {
+        const [studentId, studentName, program, yearLevel] = line.split(",").map(value => value.trim());
+        return { studentId, studentName, program, yearLevel: Number(yearLevel) || undefined };
+      });
+      const message = document.getElementById("formMsg");
+      try {
+        await api("/petitions", "POST", {
+          subjectCode: document.getElementById("subjectCode").value,
+          subjectName: document.getElementById("subjectName").value,
+          semester: document.getElementById("semester").value,
+          academicYear: document.getElementById("academicYear").value,
+          reason: document.getElementById("reason").value,
+          students: studentsList
+        });
+        message.className = "ok"; message.textContent = "Petition submitted successfully.";
+        event.target.reset();
+        await loadPetitions();
+        showSection("petitions");
+      } catch (error) { message.className = "msg"; message.textContent = error.message; }
+    });
+
+    loadPetitions();
+    loadNotes();
+    setInterval(() => loadNotes(true), 20000);
+  </script>
+</body>
+</html>
