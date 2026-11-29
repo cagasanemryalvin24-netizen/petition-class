@@ -30,7 +30,7 @@
     <aside class="student-sidebar">
       <div class="sidebar-label">MENU</div>
       <button class="sidebar-link active" data-section="petitions" onclick="showSection('petitions')"><span>▤</span> My Petitions</button>
-      <button class="sidebar-link" data-section="submit" onclick="showSection('submit')"><span>＋</span> Submit Petition</button>
+      <button class="sidebar-link" data-section="submit" onclick="startNewPetition()"><span>＋</span> Submit Petition</button>
       <button class="sidebar-link" data-section="notifications" onclick="showSection('notifications')"><span>♧</span> Notifications <span id="sidebarUnread" class="sidebar-unread" hidden>0</span></button>
       <button class="sidebar-link" data-section="profile" onclick="showSection('profile')"><span>◎</span> My Profile</button>
       <div class="sidebar-bottom">
@@ -41,7 +41,7 @@
 
     <main class="student-main">
       <section id="petitionsSection" class="student-view">
-        <div class="page-heading"><div><p class="eyebrow">OVERVIEW</p><h1>My Petitions</h1><p>View and track the petitions you have submitted.</p></div><button type="button" onclick="showSection('submit')">＋ Submit a Petition</button></div>
+        <div class="page-heading"><div><p class="eyebrow">OVERVIEW</p><h1>My Petitions</h1><p>View and track the petitions you have submitted.</p></div><button type="button" onclick="startNewPetition()">＋ Submit a Petition</button></div>
         <div class="student-stat-grid">
           <div class="student-stat"><span>Total petitions</span><strong id="totalPetitions">0</strong></div>
           <div class="student-stat"><span>Pending</span><strong id="pendingPetitions">0</strong></div>
@@ -50,24 +50,37 @@
         </div>
         <div class="student-panel">
           <div class="panel-heading"><div><h2>Petition List</h2><p>Your submitted petitions and their latest status.</p></div><button class="secondary" type="button" onclick="loadPetitions()">Refresh</button></div>
+          <p id="petitionListMessage" role="status"></p>
           <div class="table-wrap"><table><thead><tr><th>Subject</th><th>Term</th><th>Status</th><th>Submitted</th><th>Action</th></tr></thead><tbody id="rows"><tr><td colspan="5">Loading petitions...</td></tr></tbody></table></div>
           <div id="detail"></div>
         </div>
       </section>
 
       <section id="submitSection" class="student-view" hidden>
-        <div class="page-heading"><div><p class="eyebrow">NEW REQUEST</p><h1>Submit a Petition</h1><p>Complete the details below to submit a new petition.</p></div></div>
+        <div class="page-heading"><div><p id="petPageEyebrow" class="eyebrow">NEW REQUEST</p><h1 id="petPageTitle">Submit a Petition</h1><p id="petPageDescription">Complete the details below to submit a new petition.</p></div></div>
         <form id="petForm" class="student-panel petition-form">
-          <h2>Petition Information</h2>
+          <h2 id="petFormHeading">Petition Information</h2>
+          <p id="resubmitNotice" class="profile-hint" hidden></p>
           <div class="form-grid">
             <label>Subject Code<input id="subjectCode" placeholder="e.g. IT315" required></label>
             <label>Subject Name<input id="subjectName" placeholder="e.g. Information Assurance" required></label>
-            <label>Semester<input id="semester" placeholder="e.g. 1st" required></label>
-            <label>Academic Year<input id="academicYear" placeholder="e.g. 2026-2027" required></label>
+            <label>Semester
+              <select id="semester" required>
+                <option value="" disabled selected>Select semester</option>
+                <option value="1st">1st Semester</option>
+                <option value="2nd">2nd Semester</option>
+                <option value="Summer">Summer</option>
+              </select>
+            </label>
+            <label>Academic Year
+              <select id="academicYear" required>
+                <option value="" disabled selected>Select academic year</option>
+              </select>
+            </label>
           </div>
           <label>Reason for Petition<textarea id="reason" rows="4" placeholder="Explain why this petition is being requested." required></textarea></label>
           <label>Participating Students <span class="field-hint">(One student per line: studentId, name, program, yearLevel)</span><textarea id="students" rows="5" placeholder="2024-0001, Juan Dela Cruz, BSIT, 3"></textarea></label>
-          <div class="form-actions"><button type="button" class="secondary" onclick="showSection('petitions')">Cancel</button><button type="submit">Submit Petition</button></div>
+          <div class="form-actions"><button type="button" class="secondary" onclick="cancelPetitionForm()">Cancel</button><button id="petSubmitButton" type="submit">Submit Petition</button></div>
           <p id="formMsg" role="status"></p>
         </form>
       </section>
@@ -115,6 +128,16 @@
   <script>
     guard("student");
 
+    const academicYearSelect = document.getElementById("academicYear");
+    const currentYear = new Date().getFullYear();
+    for (let startYear = currentYear - 1; startYear <= currentYear + 4; startYear++) {
+      const academicYear = `${startYear}-${startYear + 1}`;
+      const option = document.createElement("option");
+      option.value = academicYear;
+      option.textContent = academicYear;
+      academicYearSelect.append(option);
+    }
+
     const rowsEl = document.getElementById("rows");
     const detailEl = document.getElementById("detail");
     const notesEl = document.getElementById("notes");
@@ -122,6 +145,7 @@
     const notificationBell = document.getElementById("notificationBell");
     const notificationDropdown = document.getElementById("notificationDropdown");
     let knownNotificationIds = null;
+    let editingReturnedPetitionId = null;
 
     function showSection(section) {
       const sections = {
@@ -138,6 +162,30 @@
       notificationBell.setAttribute("aria-expanded", "false");
       if (section === "notifications") loadNotes();
       if (section === "profile") loadProfile();
+    }
+
+    function resetPetitionForm() {
+      editingReturnedPetitionId = null;
+      document.getElementById("petForm").reset();
+      document.getElementById("petPageEyebrow").textContent = "NEW REQUEST";
+      document.getElementById("petPageTitle").textContent = "Submit a Petition";
+      document.getElementById("petPageDescription").textContent = "Complete the details below to submit a new petition.";
+      document.getElementById("petFormHeading").textContent = "Petition Information";
+      document.getElementById("petSubmitButton").textContent = "Submit Petition";
+      document.getElementById("resubmitNotice").hidden = true;
+      document.getElementById("formMsg").textContent = "";
+      document.getElementById("formMsg").className = "";
+    }
+
+    function startNewPetition() {
+      resetPetitionForm();
+      document.getElementById("petitionListMessage").textContent = "";
+      showSection("submit");
+    }
+
+    function cancelPetitionForm() {
+      resetPetitionForm();
+      showSection("petitions");
     }
 
     let savedProfilePicture = "";
@@ -287,10 +335,17 @@
           actor: a.adminId?.fullName || a.reviewerId?.fullName || (a.stage === 2 ? "Admin" : "Reviewer"),
           comments: a.comments || "", type: a.stage === 2 ? "admin" : "reviewer"
         }))];
+        if (petition.status === "Pending" && d.approvals.some(a => a.decision === "Returned")) {
+          events.push({
+            date: petition.updatedAt, title: "Resubmitted for review",
+            actor: petition.requestedBy?.fullName || "Student",
+            comments: "The updated petition was sent back to the reviewer.", type: "submitted"
+          });
+        }
 
         detailEl.innerHTML = `
           <div class="timeline-header">
-            <div class="panel-heading"><div><p class="eyebrow">PETITION HISTORY</p><h3>${esc(petition.subjectCode)} - ${esc(petition.subjectName)}</h3></div><button class="secondary" type="button" onclick="document.getElementById('detail').innerHTML=''">Close</button></div>
+            <div class="panel-heading"><div><p class="eyebrow">PETITION HISTORY</p><h3>${esc(petition.subjectCode)} - ${esc(petition.subjectName)}</h3></div><div>${petition.status === "Returned" ? `<button type="button" onclick="editReturnedPetition('${petition._id}')">Edit and Resubmit</button>` : ""} <button class="secondary" type="button" onclick="document.getElementById('detail').innerHTML=''">Close</button></div></div>
             <p>Current status: ${badge(petition.status)}</p>
             <p><b>Participants:</b> ${d.students.map(s => esc(s.studentName)).join(", ") || "None listed"}</p>
           </div>
@@ -305,6 +360,57 @@
           <p class="timeline-current">Latest petition status: ${badge(petition.status)}</p>`;
         detailEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
       } catch (error) { detailEl.innerHTML = `<p class="msg">${esc(error.message)}</p>`; }
+    }
+
+    function setPetitionSelectValue(id, value) {
+      const select = document.getElementById(id);
+      const selectedValue = value || "";
+      if (selectedValue && !Array.from(select.options).some(option => option.value === selectedValue)) {
+        const option = document.createElement("option");
+        option.value = selectedValue;
+        option.textContent = selectedValue;
+        select.append(option);
+      }
+      select.value = selectedValue;
+    }
+
+    async function editReturnedPetition(id) {
+      try {
+        const d = await api("/petitions/" + id);
+        const petition = d.petition;
+        if (petition.status !== "Returned")
+          throw new Error("This petition is no longer available for editing.");
+
+        document.getElementById("petForm").reset();
+        editingReturnedPetitionId = id;
+        document.getElementById("subjectCode").value = petition.subjectCode || "";
+        document.getElementById("subjectName").value = petition.subjectName || "";
+        setPetitionSelectValue("semester", petition.semester);
+        setPetitionSelectValue("academicYear", petition.academicYear);
+        document.getElementById("reason").value = petition.reason || "";
+        document.getElementById("students").value = d.students.map(s =>
+          [s.studentId || "", s.studentName || "", s.program || "", s.yearLevel ?? ""].join(", ")
+        ).join("\n");
+
+        const latestReturn = [...d.approvals].reverse().find(a => a.decision === "Returned");
+        const notice = document.getElementById("resubmitNotice");
+        notice.textContent = latestReturn?.comments
+          ? `Reviewer feedback: ${latestReturn.comments}`
+          : "Please address the reviewer feedback before resubmitting.";
+        notice.hidden = false;
+        document.getElementById("petPageEyebrow").textContent = "UPDATE REQUEST";
+        document.getElementById("petPageTitle").textContent = "Edit Returned Petition";
+        document.getElementById("petPageDescription").textContent = "Update the returned details and send the petition back to the reviewer.";
+        document.getElementById("petFormHeading").textContent = "Edit Petition Information";
+        document.getElementById("petSubmitButton").textContent = "Resubmit to Reviewer";
+        document.getElementById("formMsg").textContent = "";
+        showSection("submit");
+      } catch (error) {
+        const message = document.createElement("p");
+        message.className = "msg";
+        message.textContent = error.message;
+        detailEl.appendChild(message);
+      }
     }
 
     function notificationMarkup(n, compact = false) {
@@ -363,25 +469,38 @@
 
     document.getElementById("petForm").addEventListener("submit", async event => {
       event.preventDefault();
-      const studentsList = document.getElementById("students").value.split("\\n").map(line => line.trim()).filter(Boolean).map(line => {
+      const resubmissionId = editingReturnedPetitionId;
+      const studentsList = document.getElementById("students").value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
         const [studentId, studentName, program, yearLevel] = line.split(",").map(value => value.trim());
         return { studentId, studentName, program, yearLevel: Number(yearLevel) || undefined };
       });
       const message = document.getElementById("formMsg");
+      const submitButton = document.getElementById("petSubmitButton");
+      submitButton.disabled = true;
       try {
-        await api("/petitions", "POST", {
+        const petitionData = {
           subjectCode: document.getElementById("subjectCode").value,
           subjectName: document.getElementById("subjectName").value,
           semester: document.getElementById("semester").value,
           academicYear: document.getElementById("academicYear").value,
           reason: document.getElementById("reason").value,
           students: studentsList
-        });
-        message.className = "ok"; message.textContent = "Petition submitted successfully.";
-        event.target.reset();
+        };
+        await api(
+          resubmissionId ? `/petitions/${resubmissionId}/resubmit` : "/petitions",
+          resubmissionId ? "PATCH" : "POST",
+          petitionData
+        );
+        resetPetitionForm();
         await loadPetitions();
         showSection("petitions");
+        if (resubmissionId) {
+          const listMessage = document.getElementById("petitionListMessage");
+          listMessage.className = "ok";
+          listMessage.textContent = "Petition resubmitted to the reviewer.";
+        }
       } catch (error) { message.className = "msg"; message.textContent = error.message; }
+      finally { submitButton.disabled = false; }
     });
 
     loadPetitions();

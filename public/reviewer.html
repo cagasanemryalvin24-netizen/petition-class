@@ -10,7 +10,7 @@
     <option>Pending</option><option>Under Review</option><option>Returned</option>
     <option>Endorsed</option><option>Rejected</option>
   </select>
-  <table><thead><tr><th>Subject</th><th>Requested by</th><th>Status</th><th>Submitted</th><th></th></tr></thead>
+  <table><thead><tr><th>Subject</th><th>Requested by</th><th>Status</th><th>Updated</th><th></th></tr></thead>
   <tbody id="rows"></tbody></table>
 </div>
 
@@ -41,7 +41,7 @@ async function loadQueue() {
     rows.innerHTML = list.map(p => `<tr>
       <td>${esc(p.subjectCode)} - ${esc(p.subjectName)}</td>
       <td>${esc(p.requestedBy?.fullName)}</td>
-      <td>${badge(p.status)}</td><td>${fmt(p.createdAt)}</td>
+      <td>${badge(p.status)}</td><td>${fmt(p.updatedAt || p.createdAt)}</td>
       <td><button onclick="openPetition('${p._id}')">Open</button></td></tr>`).join("")
       || "<tr><td colspan='5'>Nothing here.</td></tr>";
   } catch (e) { rows.innerHTML = `<tr><td colspan="5">${esc(e.message)}</td></tr>`; }

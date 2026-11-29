@@ -40,7 +40,7 @@ router.get("/mine", requireRole("student"), async (req, res) => {
 router.get("/", requireRole("reviewer", "admin"), async (req, res) => {
   try {
     const filter = req.query.status ? { status: req.query.status } : {};
-    res.json(await Petition.find(filter).populate("requestedBy", "fullName email").sort({ createdAt: -1 }));
+    res.json(await Petition.find(filter).populate("requestedBy", "fullName email").sort({ updatedAt: -1 }));
   } catch (e) { fail(res, e); }
 });
 
@@ -57,6 +57,39 @@ router.get("/:id", async (req, res) => {
       .populate("adminId", "fullName")
       .sort({ decidedAt: 1 });
     res.json({ petition, students, approvals });
+  } catch (e) { fail(res, e); }
+});
+
+// Student edits and resubmits a petition returned by a reviewer
+router.patch("/:id/resubmit", requireRole("student"), async (req, res) => {
+  try {
+    const { subjectCode, subjectName, semester, academicYear, reason, students = [] } = req.body;
+    if (![subjectCode, subjectName, semester, academicYear, reason]
+      .every(value => typeof value === "string" && value.trim()))
+      return res.status(400).json({ message: "Fill all required fields." });
+    if (!Array.isArray(students))
+      return res.status(400).json({ message: "Participants must be provided as a list." });
+
+    const petition = await Petition.findById(req.params.id);
+    if (!petition) return res.status(404).json({ message: "Petition not found." });
+    if (String(petition.requestedBy) !== req.user.id)
+      return res.status(403).json({ message: "Not allowed." });
+    if (petition.status !== "Returned")
+      return res.status(400).json({ message: "Only returned petitions can be edited and resubmitted." });
+
+    const validStudents = students.filter(s => s && typeof s.studentName === "string" && s.studentName.trim());
+    await PetitionStudent.deleteMany({ petitionId: petition._id });
+    if (validStudents.length)
+      await PetitionStudent.insertMany(validStudents.map(s => ({ ...s, petitionId: petition._id })));
+
+    petition.subjectCode = subjectCode.trim();
+    petition.subjectName = subjectName.trim();
+    petition.semester = semester.trim();
+    petition.academicYear = academicYear.trim();
+    petition.reason = reason.trim();
+    petition.status = "Pending";
+    await petition.save();
+    res.json(petition);
   } catch (e) { fail(res, e); }
 });
 
