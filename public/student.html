@@ -33,6 +33,7 @@
       <button class="sidebar-link" data-section="submit" onclick="startNewPetition()"><span>＋</span> Submit Petition</button>
       <button class="sidebar-link" data-section="notifications" onclick="showSection('notifications')"><span>♧</span> Notifications <span id="sidebarUnread" class="sidebar-unread" hidden>0</span></button>
       <button class="sidebar-link" data-section="profile" onclick="showSection('profile')"><span>◎</span> My Profile</button>
+      <button class="sidebar-link" data-section="friends" onclick="showSection('friends')"><span>♧</span> Friends</button>
       <div class="sidebar-bottom">
         <div class="sidebar-help"><strong>Need an update?</strong><small>Check your petition history to follow its progress.</small></div>
         <button class="sidebar-link logout-link" type="button" onclick="logout()"><span>↪</span> Log out</button>
@@ -88,6 +89,26 @@
       <section id="notificationsSection" class="student-view" hidden>
         <div class="page-heading"><div><p class="eyebrow">UPDATES</p><h1>Notifications</h1><p>Stay informed about changes to your petitions.</p></div><button class="secondary" type="button" onclick="loadNotes()">Refresh</button></div>
         <div class="student-panel"><div class="panel-heading"><div><h2>Recent Activity</h2><p>New and previous messages from the petition system.</p></div></div><div id="notes" class="notification-page-list">Loading notifications...</div></div>
+      </section>
+
+
+      <section id="friendsSection" class="student-view" hidden>
+        <div class="page-heading"><div><p class="eyebrow">STUDENT COMMUNITY</p><h1>Friends</h1><p>Find classmates, connect, and manage your friend requests.</p></div><button class="secondary" type="button" onclick="refreshFriends()">Refresh</button></div>
+        <div class="student-panel friends-search-panel">
+          <h2>Find Students</h2><p class="friends-description">Search by a student's name or registered email address.</p>
+          <div class="friends-search-row"><input id="friendSearchInput" type="search" placeholder="Search students..." autocomplete="off"><button type="button" onclick="searchStudents()">Search</button></div>
+          <div id="friendSearchResults" class="friends-list"><p class="empty-state">Enter at least two characters to search.</p></div>
+        </div>
+        <div class="friends-columns">
+          <div class="student-panel"><div class="panel-heading"><div><h2>Friend Requests</h2><p>Requests waiting for your response.</p></div></div>
+            <div id="incomingFriendRequests" class="friends-list"><p class="empty-state">Loading requests...</p></div>
+            <div class="friends-subheading"><h3>Sent Requests</h3></div><div id="outgoingFriendRequests" class="friends-list"><p class="empty-state">Loading requests...</p></div>
+          </div>
+          <div class="student-panel"><div class="panel-heading"><div><h2>My Friends</h2><p>Students you have connected with.</p></div><span id="friendCount" class="friends-count">0</span></div>
+            <div id="myFriendsList" class="friends-list"><p class="empty-state">Loading friends...</p></div>
+          </div>
+        </div>
+        <p id="friendsMessage" role="status"></p>
       </section>
 
       <section id="profileSection" class="student-view" hidden>
@@ -152,7 +173,8 @@
         petitions: document.getElementById("petitionsSection"),
         submit: document.getElementById("submitSection"),
         notifications: document.getElementById("notificationsSection"),
-        profile: document.getElementById("profileSection")
+        profile: document.getElementById("profileSection"),
+        friends: document.getElementById("friendsSection")
       };
       Object.entries(sections).forEach(([key, element]) => { element.hidden = key !== section; });
       document.querySelectorAll(".sidebar-link[data-section]").forEach(button => {
@@ -162,6 +184,7 @@
       notificationBell.setAttribute("aria-expanded", "false");
       if (section === "notifications") loadNotes();
       if (section === "profile") loadProfile();
+      if (section === "friends") refreshFriends();
     }
 
     function resetPetitionForm() {
@@ -301,6 +324,92 @@
         message.className = "msg";
         message.textContent = error.message;
       }
+    });
+
+
+    function friendCard(student, actionHtml) {
+      const initials = (student.fullName || "S").split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
+      const avatar = student.profilePicture
+        ? '<img class="friend-avatar" src="' + esc(student.profilePicture) + '" alt="">'
+        : '<span class="friend-avatar friend-avatar-fallback">' + esc(initials) + '</span>';
+      return '<div class="friend-card">' + avatar +
+        '<div class="friend-card-info"><strong>' + esc(student.fullName) + '</strong><small>' +
+        esc(student.program || "Program not provided") + (student.yearLevel ? " · " + esc(student.yearLevel) : "") +
+        '</small>' + (student.bio ? '<p>' + esc(student.bio) + '</p>' : '') +
+        '</div><div class="friend-card-actions">' + (actionHtml || '') + '</div></div>';
+    }
+    async function refreshFriends() { await Promise.all([loadFriends(), loadFriendRequests()]); }
+    async function loadFriends() {
+      const container = document.getElementById("myFriendsList");
+      try {
+        const friends = await api("/friends");
+        document.getElementById("friendCount").textContent = friends.length;
+        container.innerHTML = friends.map(friend => friendCard(friend,
+          '<button class="secondary friend-remove" type="button" onclick="removeFriend(\'' + friend._id + '\')">Remove</button>'
+        )).join("") || '<p class="empty-state">You have not added any friends yet.</p>';
+      } catch (error) { container.innerHTML = '<p class="msg">' + esc(error.message) + '</p>'; }
+    }
+    async function loadFriendRequests() {
+      const incomingEl = document.getElementById("incomingFriendRequests");
+      const outgoingEl = document.getElementById("outgoingFriendRequests");
+      try {
+        const requests = await api("/friends/requests");
+        incomingEl.innerHTML = requests.incoming.map(item => friendCard(item.student,
+          '<button type="button" onclick="respondFriendRequest(\'' + item._id + '\',\'accept\')">Accept</button>' +
+          '<button class="secondary" type="button" onclick="respondFriendRequest(\'' + item._id + '\',\'decline\')">Decline</button>'
+        )).join("") || '<p class="empty-state">No pending requests.</p>';
+        outgoingEl.innerHTML = requests.outgoing.map(item => friendCard(item.student,
+          '<span class="request-pending">Request pending</span>'
+        )).join("") || '<p class="empty-state">No sent requests.</p>';
+      } catch (error) { incomingEl.innerHTML = '<p class="msg">' + esc(error.message) + '</p>'; outgoingEl.innerHTML = ""; }
+    }
+    async function searchStudents() {
+      const query = document.getElementById("friendSearchInput").value.trim();
+      const container = document.getElementById("friendSearchResults");
+      if (query.length < 2) { container.innerHTML = '<p class="empty-state">Enter at least two characters to search.</p>'; return; }
+      container.innerHTML = '<p class="empty-state">Searching...</p>';
+      try {
+        const students = await api("/friends/search?q=" + encodeURIComponent(query));
+        container.innerHTML = students.map(student => {
+          let action = "";
+          if (student.friendshipStatus === "none") action = '<button type="button" onclick="sendFriendRequest(\'' + student._id + '\')">Add Friend</button>';
+          else if (student.friendshipStatus === "request_sent") action = '<span class="request-pending">Request sent</span>';
+          else if (student.friendshipStatus === "request_received") action = '<span class="request-pending">Sent you a request</span>';
+          else action = '<span class="friend-connected">Friends</span>';
+          return friendCard(student, action);
+        }).join("") || '<p class="empty-state">No students found. Try another name or email.</p>';
+      } catch (error) { container.innerHTML = '<p class="msg">' + esc(error.message) + '</p>'; }
+    }
+    async function sendFriendRequest(userId) {
+      try {
+        const result = await api("/friends/requests/" + userId, "POST");
+        const message = document.getElementById("friendsMessage"); message.className = "ok"; message.textContent = result.message;
+        await searchStudents(); await loadFriendRequests();
+      } catch (error) {
+        const message = document.getElementById("friendsMessage"); message.className = "msg"; message.textContent = error.message;
+      }
+    }
+    async function respondFriendRequest(requestId, action) {
+      try {
+        const result = await api("/friends/requests/" + requestId, "PATCH", { action });
+        const message = document.getElementById("friendsMessage"); message.className = "ok"; message.textContent = result.message;
+        await refreshFriends();
+      } catch (error) {
+        const message = document.getElementById("friendsMessage"); message.className = "msg"; message.textContent = error.message;
+      }
+    }
+    async function removeFriend(friendId) {
+      if (!confirm("Remove this student from your friends list?")) return;
+      try {
+        const result = await api("/friends/" + friendId, "DELETE");
+        const message = document.getElementById("friendsMessage"); message.className = "ok"; message.textContent = result.message;
+        await refreshFriends();
+      } catch (error) {
+        const message = document.getElementById("friendsMessage"); message.className = "msg"; message.textContent = error.message;
+      }
+    }
+    document.getElementById("friendSearchInput").addEventListener("keydown", event => {
+      if (event.key === "Enter") { event.preventDefault(); searchStudents(); }
     });
 
     async function loadPetitions() {
