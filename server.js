@@ -7,6 +7,7 @@ const cors = require("cors");
 
 const app = express();
 app.use(cors());
+app.use("/api/auth", express.json({ limit: "1mb" }));
 app.use(express.json());
 app.use(express.static("public"));
 app.get("/", (req, res) => res.redirect("/login.html"));
@@ -14,6 +15,8 @@ app.get("/", (req, res) => res.redirect("/login.html"));
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/petitions", require("./routes/petitions"));
 app.use("/api/notifications", require("./routes/notifications"));
+app.use("/api/friends", require("./routes/friends"));
+app.use("/api/messages", require("./routes/messages"));
 app.use("/api/admin", require("./routes/admin"));
 
 mongoose.connect(process.env.MONGO_URI)

@@ -1,75 +1,812 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Student - Petition System</title>
-<link rel="stylesheet" href="style.css"></head>
-<body>
-<header><h1>Student Dashboard</h1><button class="secondary" onclick="logout()">Log out</button></header>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Dashboard - Petition Portal</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="student-page">
+  <header class="student-topbar">
+    <div class="student-brand">
+      <span class="student-brand-mark">P</span>
+      <div><strong>Petition Portal</strong><small>Student Workspace</small></div>
+    </div>
+    <div class="topbar-actions">
+      <div class="notification-area">
+        <button class="icon-button" id="notificationBell" type="button" aria-label="Open notifications" aria-expanded="false">
+          <span aria-hidden="true">♧</span><span id="unreadCount" class="notification-count" hidden>0</span>
+        </button>
+        <div id="notificationDropdown" class="notification-dropdown" hidden>
+          <div class="notification-dropdown-head"><strong>Notifications</strong><button type="button" class="text-button" onclick="showSection('notifications')">See all</button></div>
+          <div id="dropdownNotes" class="notification-list"></div>
+        </div>
+      </div>
+      <button class="topbar-logout" type="button" onclick="logout()">Log out</button>
+    </div>
+  </header>
 
-<form id="petForm">
-  <h2>Submit a petition</h2>
-  <input id="subjectCode" placeholder="Subject code (e.g. IT315)" required>
-  <input id="subjectName" placeholder="Subject name" required>
-  <input id="semester" placeholder="Semester (e.g. 1st)" required>
-  <input id="academicYear" placeholder="Academic year (e.g. 2026-2027)" required>
-  <textarea id="reason" rows="3" placeholder="Reason for the petition" required></textarea>
-  <textarea id="students" rows="4" placeholder="Participating students, one per line:&#10;studentId, name, program, yearLevel"></textarea>
-  <button type="submit">Submit petition</button>
-  <p id="formMsg"></p>
-</form>
+  <div class="student-layout">
+    <aside class="student-sidebar">
+      <div class="sidebar-label">MENU</div>
+      <button class="sidebar-link active" data-section="petitions" onclick="showSection('petitions')"><span>▤</span> My Petitions</button>
+      <button class="sidebar-link" data-section="submit" onclick="startNewPetition()"><span>＋</span> Submit Petition</button>
+      <button class="sidebar-link" data-section="notifications" onclick="showSection('notifications')"><span>♧</span> Notifications <span id="sidebarUnread" class="sidebar-unread" hidden>0</span></button>
+      <button class="sidebar-link" data-section="profile" onclick="showSection('profile')"><span>◎</span> My Profile</button>
+      <button class="sidebar-link" data-section="friends" onclick="showSection('friends')"><span>♧</span> Friends</button>
+      <button class="sidebar-link" data-section="messages" onclick="showSection('messages')"><span>✉</span> Messages <span id="messageUnreadCount" class="sidebar-unread" hidden>0</span></button>
+      <div class="sidebar-bottom">
+        <div class="sidebar-help"><strong>Need an update?</strong><small>Check your petition history to follow its progress.</small></div>
+        <button class="sidebar-link logout-link" type="button" onclick="logout()"><span>↪</span> Log out</button>
+      </div>
+    </aside>
 
-<div class="card"><h2>My petitions</h2>
-  <table><thead><tr><th>Subject</th><th>Term</th><th>Status</th><th>Submitted</th><th></th></tr></thead>
-  <tbody id="rows"></tbody></table>
-  <div id="detail"></div>
-</div>
+    <main class="student-main">
+      <section id="petitionsSection" class="student-view">
+        <div class="page-heading"><div><p class="eyebrow">OVERVIEW</p><h1>My Petitions</h1><p>View and track the petitions you have submitted.</p></div><button type="button" onclick="startNewPetition()">＋ Submit a Petition</button></div>
+        <div class="student-stat-grid">
+          <div class="student-stat"><span>Total petitions</span><strong id="totalPetitions">0</strong></div>
+          <div class="student-stat"><span>Pending</span><strong id="pendingPetitions">0</strong></div>
+          <div class="student-stat"><span>Under review</span><strong id="reviewPetitions">0</strong></div>
+          <div class="student-stat"><span>Completed</span><strong id="completedPetitions">0</strong></div>
+        </div>
+        <div class="student-panel">
+          <div class="panel-heading"><div><h2>Petition List</h2><p>Your submitted petitions and their latest status.</p></div><button class="secondary" type="button" onclick="loadPetitions()">Refresh</button></div>
+          <p id="petitionListMessage" role="status"></p>
+          <div class="table-wrap"><table><thead><tr><th>Subject</th><th>Term</th><th>Status</th><th>Submitted</th><th>Action</th></tr></thead><tbody id="rows"><tr><td colspan="5">Loading petitions...</td></tr></tbody></table></div>
+          <div id="detail"></div>
+        </div>
+      </section>
 
-<div class="card"><h2>Notifications</h2><div id="notes"></div></div>
+      <section id="submitSection" class="student-view" hidden>
+        <div class="page-heading"><div><p id="petPageEyebrow" class="eyebrow">NEW REQUEST</p><h1 id="petPageTitle">Submit a Petition</h1><p id="petPageDescription">Complete the details below to submit a new petition.</p></div></div>
+        <form id="petForm" class="student-panel petition-form">
+          <h2 id="petFormHeading">Petition Information</h2>
+          <p id="resubmitNotice" class="profile-hint" hidden></p>
+          <div class="form-grid">
+            <label>Subject Code<input id="subjectCode" placeholder="e.g. IT315" required></label>
+            <label>Subject Name<input id="subjectName" placeholder="e.g. Information Assurance" required></label>
+            <label>Semester
+              <select id="semester" required>
+                <option value="" disabled selected>Select semester</option>
+                <option value="1st">1st Semester</option>
+                <option value="2nd">2nd Semester</option>
+                <option value="Summer">Summer</option>
+              </select>
+            </label>
+            <label>Academic Year
+              <select id="academicYear" required>
+                <option value="" disabled selected>Select academic year</option>
+              </select>
+            </label>
+          </div>
+          <label>Reason for Petition<textarea id="reason" rows="4" placeholder="Explain why this petition is being requested." required></textarea></label>
+          <div id="friendInvitePanel" class="participant-panel">
+            <div class="participant-panel-heading"><div><h3>Invite Friends</h3><p>Choose friends to invite. They must accept before appearing as participants.</p></div><button class="secondary" type="button" onclick="loadInviteFriends()">Refresh</button></div>
+            <div id="inviteFriendChoices" class="invite-friend-choices"><p class="empty-state">Loading your friends...</p></div>
+            <div id="selectedFriendList" class="selected-friend-list"><p class="empty-state">No friends selected yet.</p></div>
+          </div>
+          <label>Other Participating Students <span class="field-hint">(You are added automatically. For classmates without an account, enter one per line: studentId, name, program, yearLevel.)</span><textarea id="students" rows="4" placeholder="2024-0001, Juan Dela Cruz, BSIT, 3"></textarea></label>
+          <div id="petitionInvitationsPanel" class="participant-panel">
+            <div class="participant-panel-heading"><div><h3>Petition Invitations</h3><p>Respond to invitations from your friends to join their petitions.</p></div><button class="secondary" type="button" onclick="loadPetitionInvitations()">Refresh</button></div>
+            <div id="petitionInvitationList" class="invitation-list"><p class="empty-state">Loading invitations...</p></div>
+          </div>
+          <div class="form-actions"><button type="button" class="secondary" onclick="cancelPetitionForm()">Cancel</button><button id="petSubmitButton" type="submit">Submit Petition</button></div>
+          <p id="formMsg" role="status"></p>
+        </form>
+      </section>
 
-<script src="common.js"></script>
-<script>
-guard("student");
+      <section id="notificationsSection" class="student-view" hidden>
+        <div class="page-heading"><div><p class="eyebrow">UPDATES</p><h1>Notifications</h1><p>Stay informed about changes to your petitions.</p></div><button class="secondary" type="button" onclick="loadNotes()">Refresh</button></div>
+        <div class="student-panel"><div class="panel-heading"><div><h2>Recent Activity</h2><p>New and previous messages from the petition system.</p></div></div><div id="notes" class="notification-page-list">Loading notifications...</div></div>
+      </section>
 
-async function loadPetitions() {
-  const list = await api("/petitions/mine");
-  rows.innerHTML = list.map(p => `<tr>
-    <td>${esc(p.subjectCode)} - ${esc(p.subjectName)}</td>
-    <td>${esc(p.semester)} ${esc(p.academicYear)}</td>
-    <td>${badge(p.status)}</td><td>${fmt(p.createdAt)}</td>
-    <td><button class="secondary" onclick="showDetail('${p._id}')">History</button></td></tr>`).join("")
-    || "<tr><td colspan='5'>No petitions yet.</td></tr>";
-}
 
-async function showDetail(id) {
-  const d = await api("/petitions/" + id);
-  detail.innerHTML = `<h3>${esc(d.petition.subjectCode)} history</h3>
-    <p><b>Participants:</b> ${d.students.map(s => esc(s.studentName)).join(", ") || "none"}</p>
-    <ul>${d.approvals.map(a => `<li>${fmt(a.decidedAt)} - ${badge(a.decision)} ${esc(a.comments || "")}</li>`).join("")
-      || "<li>No decisions yet.</li>"}</ul>`;
-}
+      <section id="friendsSection" class="student-view" hidden>
+        <div class="page-heading"><div><p class="eyebrow">STUDENT COMMUNITY</p><h1>Friends</h1><p>Find classmates, connect, and manage your friend requests.</p></div><button class="secondary" type="button" onclick="refreshFriends()">Refresh</button></div>
+        <div class="student-panel friends-search-panel">
+          <h2>Find Students</h2><p class="friends-description">Search by a student's name or registered email address.</p>
+          <div class="friends-search-row"><input id="friendSearchInput" type="search" placeholder="Search students..." autocomplete="off"><button type="button" onclick="searchStudents()">Search</button></div>
+          <div id="friendSearchResults" class="friends-list"><p class="empty-state">Enter at least two characters to search.</p></div>
+        </div>
+        <div class="friends-columns">
+          <div class="student-panel"><div class="panel-heading"><div><h2>Friend Requests</h2><p>Requests waiting for your response.</p></div></div>
+            <div id="incomingFriendRequests" class="friends-list"><p class="empty-state">Loading requests...</p></div>
+            <div class="friends-subheading"><h3>Sent Requests</h3></div><div id="outgoingFriendRequests" class="friends-list"><p class="empty-state">Loading requests...</p></div>
+          </div>
+          <div class="student-panel"><div class="panel-heading"><div><h2>My Friends</h2><p>Students you have connected with.</p></div><span id="friendCount" class="friends-count">0</span></div>
+            <div id="myFriendsList" class="friends-list"><p class="empty-state">Loading friends...</p></div>
+          </div>
+        </div>
+        <p id="friendsMessage" role="status"></p>
+      </section>
 
-async function loadNotes() {
-  const list = await api("/notifications");
-  notes.innerHTML = list.map(n => `<p class="${n.isRead ? "" : "unread"}">${esc(n.message)}
-    <small>(${fmt(n.createdAt)})</small>
-    ${n.isRead ? "" : `<button class="secondary" onclick="markRead('${n._id}')">Mark read</button>`}</p>`).join("")
-    || "No notifications.";
-}
-async function markRead(id) { await api(`/notifications/${id}/read`, "PATCH"); loadNotes(); }
+      <section id="messagesSection" class="student-view" hidden><div class="page-heading"><div><p class="eyebrow">STUDENT COMMUNITY</p><h1>Messages</h1><p>Chat privately with your accepted friends.</p></div><button class="secondary" type="button" onclick="loadConversations()">Refresh</button></div><div class="messages-layout student-panel"><aside class="conversation-sidebar"><h2>Conversations</h2><div id="conversationList"><p class="empty-state">Loading conversations...</p></div></aside><section class="chat-panel"><div id="chatHeader" class="chat-header"><strong>Select a friend</strong></div><div id="chatMessages" class="chat-messages"><p class="empty-state">Choose a conversation to start messaging.</p></div><form id="messageForm" class="message-compose"><input id="messageInput" type="text" maxlength="2000" placeholder="Write a message..." disabled><button id="sendMessageButton" type="submit" disabled>Send</button></form></section></div><p id="messagesStatus" role="status"></p></section>
 
-petForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const studentsList = students.value.split("\n").map(l => l.trim()).filter(Boolean).map(l => {
-    const [studentId, studentName, program, yearLevel] = l.split(",").map(x => x.trim());
-    return { studentId, studentName, program, yearLevel: Number(yearLevel) || undefined };
-  });
-  try {
-    await api("/petitions", "POST", {
-      subjectCode: subjectCode.value, subjectName: subjectName.value, semester: semester.value,
-      academicYear: academicYear.value, reason: reason.value, students: studentsList
+      <section id="profileSection" class="student-view" hidden>
+        <div class="page-heading"><div><p class="eyebrow">ACCOUNT SETTINGS</p><h1>My Profile</h1><p>Manage your personal information and account security.</p></div></div>
+        <form id="profileForm" class="student-panel profile-panel">
+          <div class="profile-photo-row">
+            <img id="profilePreview" class="profile-photo" alt="Student profile picture" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='60' fill='%23eaf0fb'/%3E%3Ctext x='60' y='73' font-size='48' text-anchor='middle' fill='%2314305f'%3E%3F%3C/text%3E%3C/svg%3E">
+            <div><strong>Profile Picture</strong><p class="profile-hint">Choose an image up to 5 MB. It will be resized before saving.</p><input id="profileImage" type="file" accept="image/*"></div>
+          </div>
+          <div class="form-grid">
+            <label>Full Name<input id="profileName" required maxlength="100"></label>
+            <label>Email Address<input id="profileEmail" type="email" required maxlength="150"></label>
+            <label>Student ID <span class="field-hint">(Added to petitions you accept)</span><input id="profileStudentId" placeholder="e.g. 2024-0001" maxlength="50"></label>
+            <label>Program<input id="profileProgram" placeholder="e.g. BS Information Technology" maxlength="100"></label>
+            <label>Year Level<input id="profileYear" placeholder="e.g. 3rd Year" maxlength="30"></label>
+          </div>
+          <label class="profile-bio-label">About Me<textarea id="profileBio" rows="4" maxlength="300" placeholder="Write a short introduction about yourself (up to 300 characters)."></textarea></label>
+          <div class="form-actions"><button type="submit">Save Profile</button></div>
+          <p id="profileMessage" role="status"></p>
+        </form>
+
+        <form id="passwordForm" class="student-panel password-panel">
+          <h2>Change Password</h2>
+          <p class="profile-hint">For your security, enter your current password before choosing a new one.</p>
+          <div class="form-grid">
+            <label>Current Password<input id="currentPassword" type="password" autocomplete="current-password" required></label>
+            <label>New Password<input id="newPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+            <label>Confirm New Password<input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+          </div>
+          <div class="form-actions"><button type="submit">Update Password</button></div>
+          <p id="passwordMessage" role="status"></p>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+  <script src="common.js"></script>
+  <script>
+    guard("student");
+
+    const academicYearSelect = document.getElementById("academicYear");
+    const currentYear = new Date().getFullYear();
+    for (let startYear = currentYear - 1; startYear <= currentYear + 4; startYear++) {
+      const academicYear = `${startYear}-${startYear + 1}`;
+      const option = document.createElement("option");
+      option.value = academicYear;
+      option.textContent = academicYear;
+      academicYearSelect.append(option);
+    }
+
+    const rowsEl = document.getElementById("rows");
+    const detailEl = document.getElementById("detail");
+    const notesEl = document.getElementById("notes");
+    const dropdownNotesEl = document.getElementById("dropdownNotes");
+    const notificationBell = document.getElementById("notificationBell");
+    const notificationDropdown = document.getElementById("notificationDropdown");
+    let knownNotificationIds = null;
+    let editingReturnedPetitionId = null;
+    let petitionInviteFriends = [];
+    let activeConversationId = null;
+    let messageRefreshHandle = null;
+    const currentUserId = JSON.parse(atob(localStorage.getItem("token").split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).id;
+    const selectedPetitionFriendIds = new Set();
+
+    function showSection(section) {
+      const sections = {
+        petitions: document.getElementById("petitionsSection"),
+        submit: document.getElementById("submitSection"),
+        notifications: document.getElementById("notificationsSection"),
+        profile: document.getElementById("profileSection"),
+        friends: document.getElementById("friendsSection"),
+        messages: document.getElementById("messagesSection")
+      };
+      Object.entries(sections).forEach(([key, element]) => { element.hidden = key !== section; });
+      document.querySelectorAll(".sidebar-link[data-section]").forEach(button => {
+        button.classList.toggle("active", button.dataset.section === section);
+      });
+      notificationDropdown.hidden = true;
+      notificationBell.setAttribute("aria-expanded", "false");
+      if (section === "notifications") loadNotes();
+      if (section === "profile") loadProfile();
+      if (section === "friends") refreshFriends();
+      if (section === "messages") { loadConversations(); loadUnreadMessageCount(); }
+      if (section === "submit") { loadInviteFriends(); loadPetitionInvitations(); }
+    }
+
+    function resetPetitionForm() {
+      editingReturnedPetitionId = null;
+      document.getElementById("petForm").reset();
+      document.getElementById("petPageEyebrow").textContent = "NEW REQUEST";
+      document.getElementById("petPageTitle").textContent = "Submit a Petition";
+      document.getElementById("petPageDescription").textContent = "Complete the details below to submit a new petition.";
+      document.getElementById("petFormHeading").textContent = "Petition Information";
+      document.getElementById("petSubmitButton").textContent = "Submit Petition";
+      document.getElementById("resubmitNotice").hidden = true;
+      document.getElementById("formMsg").textContent = "";
+      document.getElementById("formMsg").className = "";
+      selectedPetitionFriendIds.clear();
+      renderSelectedPetitionFriends();
+      document.getElementById("friendInvitePanel").hidden = false;
+    }
+
+    function startNewPetition() {
+      resetPetitionForm();
+      document.getElementById("petitionListMessage").textContent = "";
+      showSection("submit");
+    }
+
+    function cancelPetitionForm() {
+      resetPetitionForm();
+      showSection("petitions");
+    }
+
+    let savedProfilePicture = "";
+
+    async function loadProfile() {
+      const message = document.getElementById("profileMessage");
+      try {
+        const result = await api("/auth/me");
+        const user = result.user;
+        document.getElementById("profileName").value = user.fullName || "";
+        document.getElementById("profileEmail").value = user.email || "";
+        document.getElementById("profileStudentId").value = user.studentId || "";
+        document.getElementById("profileProgram").value = user.program || "";
+        document.getElementById("profileYear").value = user.yearLevel || "";
+        document.getElementById("profileBio").value = user.bio || "";
+        savedProfilePicture = user.profilePicture || "";
+        document.getElementById("profilePreview").src = savedProfilePicture || document.getElementById("profilePreview").src;
+        document.getElementById("profileImage").value = "";
+        message.contentContent = "";
+      } catch (error) {
+        message.className = "msg";
+        message.contentContent = error.message;
+      }
+    }
+
+    function resizeProfileImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Could not read the selected image."));
+        reader.onload = () => {
+          const image = new Image();
+          image.onerror = () => reject(new Error("Please choose a valid image file."));
+          image.onload = () => {
+            const canvas = document.createElement("canvas");
+            const maxSide = 320;
+            const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
+            canvas.width = Math.round(image.width * scale);
+            canvas.height = Math.round(image.height * scale);
+            canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", 0.68));
+          };
+          image.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    document.getElementById("profileImage").addEventListener("change", async event => {
+      const file = event.target.files[0];
+      if (!file) return;
+      const message = document.getElementById("profileMessage");
+      if (file.size > 5 * 1024 * 1024) {
+        message.className = "msg";
+        message.contentContent = "Choose an image up to 5 MB.";
+        event.target.value = "";
+        return;
+      }
+      if (file.type && !file.type.startsWith("image/")) {
+        message.className = "msg";
+        message.contentContent = "Choose a valid image file.";
+        event.target.value = "";
+        return;
+      }
+      try {
+        savedProfilePicture = await resizeProfileImage(file);
+        document.getElementById("profilePreview").src = savedProfilePicture;
+        message.className = "";
+        message.contentContent = "Image ready. Save your profile to apply the change.";
+      } catch (error) {
+        message.className = "msg";
+        message.contentContent = error.message;
+      }
     });
-    formMsg.className = "ok"; formMsg.textContent = "Petition submitted.";
-    petForm.reset(); loadPetitions();
-  } catch (err) { formMsg.className = "msg"; formMsg.textContent = err.message; }
-});
 
-loadPetitions(); loadNotes();
-</script></body></html>
+    document.getElementById("profileForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const message = document.getElementById("profileMessage");
+      try {
+        const result = await api("/auth/me", "PATCH", {
+          fullName: document.getElementById("profileName").value,
+          email: document.getElementById("profileEmail").value,
+          studentId: document.getElementById("profileStudentId").value,
+          program: document.getElementById("profileProgram").value,
+          yearLevel: document.getElementById("profileYear").value,
+          bio: document.getElementById("profileBio").value,
+          profilePicture: savedProfilePicture
+        });
+        savedProfilePicture = result.user.profilePicture || "";
+        message.className = "ok";
+        message.contentContent = "Profile updated successfully.";
+      } catch (error) {
+        message.className = "msg";
+        message.contentContent = error.message;
+      }
+    });
+
+    document.getElementById("passwordForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const message = document.getElementById("passwordMessage");
+      const newPassword = document.getElementById("newPassword").value;
+      if (newPassword !== document.getElementById("confirmPassword").value) {
+        message.className = "msg";
+        message.contentContent = "The new passwords do not match.";
+        return;
+      }
+      try {
+        const result = await api("/auth/me/password", "PATCH", {
+          currentPassword: document.getElementById("currentPassword").value,
+          newPassword
+        });
+        message.className = "ok";
+        message.contentContent = result.message;
+        event.target.reset();
+      } catch (error) {
+        message.className = "msg";
+        message.contentContent = error.message;
+      }
+    });
+
+
+    function friendCard(student, actionHtml) {
+      const initials = (student.fullName || "S").split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
+      const avatar = student.profilePicture
+        ? '<img class="friend-avatar" src="' + esc(student.profilePicture) + '" alt="">'
+        : '<span class="friend-avatar friend-avatar-fallback">' + esc(initials) + '</span>';
+      return '<div class="friend-card">' + avatar +
+        '<div class="friend-card-info"><strong>' + esc(student.fullName) + '</strong><small>' +
+        esc(student.program || "Program not provided") + (student.yearLevel ? " · " + esc(student.yearLevel) : "") +
+        '</small>' + (student.bio ? '<p>' + esc(student.bio) + '</p>' : '') +
+        '</div><div class="friend-card-actions">' + (actionHtml || '') + '</div></div>';
+    }
+    async function refreshFriends() { await Promise.all([loadFriends(), loadFriendRequests()]); }
+    async function loadFriends() {
+      const container = document.getElementById("myFriendsList");
+      try {
+        const friends = await api("/friends");
+        document.getElementById("friendCount").textContent = friends.length;
+        container.innerHTML = friends.map(friend => friendCard(friend,
+          '<button type="button" class="message-friend-button" onclick="showSection(\'messages\'); openConversation(\'' + friend._id + '\')">Message</button>' +
+          '<button class="secondary friend-remove" type="button" onclick="removeFriend(\'' + friend._id + '\')">Remove</button>'
+        )).join("") || '<p class="empty-state">You have not added any friends yet.</p>';
+      } catch (error) { container.innerHTML = '<p class="msg">' + esc(error.message) + '</p>'; }
+    }
+    async function loadFriendRequests() {
+      const incomingEl = document.getElementById("incomingFriendRequests");
+      const outgoingEl = document.getElementById("outgoingFriendRequests");
+      try {
+        const requests = await api("/friends/requests");
+        incomingEl.innerHTML = requests.incoming.map(item => friendCard(item.student,
+          '<button type="button" onclick="respondFriendRequest(\'' + item._id + '\',\'accept\')">Accept</button>' +
+          '<button class="secondary" type="button" onclick="respondFriendRequest(\'' + item._id + '\',\'decline\')">Decline</button>'
+        )).join("") || '<p class="empty-state">No pending requests.</p>';
+        outgoingEl.innerHTML = requests.outgoing.map(item => friendCard(item.student,
+          '<span class="request-pending">Request pending</span>'
+        )).join("") || '<p class="empty-state">No sent requests.</p>';
+      } catch (error) { incomingEl.innerHTML = '<p class="msg">' + esc(error.message) + '</p>'; outgoingEl.innerHTML = ""; }
+    }
+    async function searchStudents() {
+      const query = document.getElementById("friendSearchInput").value.trim();
+      const container = document.getElementById("friendSearchResults");
+      if (query.length < 2) { container.innerHTML = '<p class="empty-state">Enter at least two characters to search.</p>'; return; }
+      container.innerHTML = '<p class="empty-state">Searching...</p>';
+      try {
+        const students = await api("/friends/search?q=" + encodeURIComponent(query));
+        container.innerHTML = students.map(student => {
+          let action = "";
+          if (student.friendshipStatus === "none") action = '<button type="button" onclick="sendFriendRequest(\'' + student._id + '\')">Add Friend</button>';
+          else if (student.friendshipStatus === "request_sent") action = '<span class="request-pending">Request sent</span>';
+          else if (student.friendshipStatus === "request_received") action = '<span class="request-pending">Sent you a request</span>';
+          else action = '<span class="friend-connected">Friends</span>';
+          return friendCard(student, action);
+        }).join("") || '<p class="empty-state">No students found. Try another name or email.</p>';
+      } catch (error) { container.innerHTML = '<p class="msg">' + esc(error.message) + '</p>'; }
+    }
+    async function sendFriendRequest(userId) {
+      try {
+        const result = await api("/friends/requests/" + userId, "POST");
+        const message = document.getElementById("friendsMessage"); message.className = "ok"; message.contentContent = result.message;
+        await searchStudents(); await loadFriendRequests();
+      } catch (error) {
+        const message = document.getElementById("friendsMessage"); message.className = "msg"; message.contentContent = error.message;
+      }
+    }
+    async function respondFriendRequest(requestId, action) {
+      try {
+        const result = await api("/friends/requests/" + requestId, "PATCH", { action });
+        const message = document.getElementById("friendsMessage"); message.className = "ok"; message.contentContent = result.message;
+        await refreshFriends();
+      } catch (error) {
+        const message = document.getElementById("friendsMessage"); message.className = "msg"; message.contentContent = error.message;
+      }
+    }
+    async function removeFriend(friendId) {
+      if (!confirm("Remove this student from your friends list?")) return;
+      try {
+        const result = await api("/friends/" + friendId, "DELETE");
+        const message = document.getElementById("friendsMessage"); message.className = "ok"; message.contentContent = result.message;
+        await refreshFriends();
+      } catch (error) {
+        const message = document.getElementById("friendsMessage"); message.className = "msg"; message.contentContent = error.message;
+      }
+    }
+    document.getElementById("friendSearchInput").addEventListener("keydown", event => {
+      if (event.key === "Enter") { event.preventDefault(); searchStudents(); }
+    });
+
+
+    async function loadInviteFriends() {
+      const container = document.getElementById("inviteFriendChoices");
+      try {
+        petitionInviteFriends = await api("/friends");
+        container.innerHTML = petitionInviteFriends.map(friend => {
+          const checked = selectedPetitionFriendIds.has(String(friend._id)) ? "checked" : "";
+          return '<label class="invite-friend-option"><input type="checkbox" value="' + esc(friend._id) + '" ' + checked +
+            ' onchange="togglePetitionFriend(this.value, this.checked)"><span><strong>' + esc(friend.fullName) +
+            '</strong><small>' + esc(friend.program || "Program not provided") + '</small></span></label>';
+        }).join("") || '<p class="empty-state">Add friends first to invite them to a petition.</p>';
+        renderSelectedPetitionFriends();
+      } catch (error) {
+        container.innerHTML = '<p class="msg">' + esc(error.message) + '</p>';
+      }
+    }
+
+    function togglePetitionFriend(friendId, checked) {
+      if (checked) selectedPetitionFriendIds.add(String(friendId));
+      else selectedPetitionFriendIds.delete(String(friendId));
+      renderSelectedPetitionFriends();
+    }
+
+    function renderSelectedPetitionFriends() {
+      const container = document.getElementById("selectedFriendList");
+      if (!container) return;
+      const selected = petitionInviteFriends.filter(friend => selectedPetitionFriendIds.has(String(friend._id)));
+      container.innerHTML = selected.map(friend =>
+        '<span class="selected-friend-chip">' + esc(friend.fullName) +
+        '<button type="button" aria-label="Remove ' + esc(friend.fullName) + '" onclick="removePetitionFriend(\'' + esc(friend._id) + '\')">×</button></span>'
+      ).join("") || '<p class="empty-state">No friends selected yet.</p>';
+    }
+
+    function removePetitionFriend(friendId) {
+      selectedPetitionFriendIds.delete(String(friendId));
+      loadInviteFriends();
+    }
+
+    async function loadPetitionInvitations() {
+      const container = document.getElementById("petitionInvitationList");
+      try {
+        const invitations = await api("/petitions/invitations/mine");
+        container.innerHTML = invitations.map(item => {
+          const petition = item.petitionId;
+          const inviter = item.inviterId;
+          return '<div class="invitation-card"><div><strong>' + esc(petition.subjectCode) + ' - ' +
+            esc(petition.subjectName) + '</strong><p>Invited by ' + esc(inviter.fullName) +
+            ' · ' + esc(petition.semester) + ' Semester, ' + esc(petition.academicYear) +
+            '</p></div><div class="invitation-actions"><button type="button" onclick="respondPetitionInvitation(\'' +
+            item._id + '\',\'accept\')">Accept</button><button class="secondary" type="button" onclick="respondPetitionInvitation(\'' +
+            item._id + '\',\'decline\')">Decline</button></div></div>';
+        }).join("") || '<p class="empty-state">You have no pending petition invitations.</p>';
+      } catch (error) {
+        container.innerHTML = '<p class="msg">' + esc(error.message) + '</p>';
+      }
+    }
+
+    async function respondPetitionInvitation(invitationId, action) {
+      try {
+        const result = await api("/petitions/invitations/" + invitationId, "PATCH", { action });
+        const message = document.getElementById("formMsg");
+        message.className = "ok";
+        message.contentContent = result.message;
+        await loadPetitionInvitations();
+        await loadNotes();
+      } catch (error) {
+        const message = document.getElementById("formMsg");
+        message.className = "msg";
+        message.contentContent = error.message;
+      }
+    }
+
+
+    async function loadConversations() {
+      const container = document.getElementById("conversationList");
+      try {
+        const conversations = await api("/messages/threads");
+        container.innerHTML = "";
+        conversations.forEach(item => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "conversation-item" + (activeConversationId === String(item.friend._id) ? " active" : "");
+          button.addEventListener("click", () => openConversation(item.friend._id));
+          const name = document.createElement("strong");
+          name.textContent = item.friend.fullName;
+          const preview = document.createElement("small");
+          preview.textContent = item.lastMessage ? item.lastMessage.content : "Start a conversation";
+          const unread = document.createElement("span");
+          unread.className = "conversation-unread";
+          unread.textContent = item.unreadCount || "";
+          button.append(name, preview, unread);
+          container.append(button);
+        });
+        if (!conversations.length) container.innerHTML = '<p class="empty-state">No conversations yet. Open Friends to message a classmate.</p>';
+        await loadUnreadMessageCount();
+      } catch (error) { container.textContent = error.message; }
+    }
+
+    async function loadUnreadMessageCount() {
+      try {
+        const result = await api("/messages/unread-count");
+        const badge = document.getElementById("messageUnreadCount");
+        badge.textContent = result.count;
+        badge.hidden = !result.count;
+      } catch (_) {}
+    }
+
+    async function openConversation(friendId) {
+      activeConversationId = String(friendId);
+      try {
+        const result = await api("/messages/" + friendId);
+        document.getElementById("chatHeader").textContent = result.friend.fullName;
+        const container = document.getElementById("chatMessages");
+        container.innerHTML = "";
+        result.messages.forEach(message => {
+          const item = document.createElement("div");
+          item.className = "chat-message" + (String(message.senderId) === currentUserId ? " mine" : "");
+          const body = document.createElement("p");
+          body.textContent = message.content;
+          const stamp = document.createElement("small");
+          stamp.textContent = fmt(message.createdAt);
+          item.append(body, stamp);
+          container.append(item);
+        });
+        if (!result.messages.length) container.innerHTML = '<p class="empty-state">No messages yet. Say hello!</p>';
+        container.scrollTop = container.scrollHeight;
+        document.getElementById("messageInput").disabled = false;
+        document.getElementById("sendMessageButton").disabled = false;
+        await loadConversations();
+      } catch (error) { document.getElementById("messagesStatus").textContent = error.message; }
+    }
+
+    document.getElementById("messageForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const input = document.getElementById("messageInput");
+      const text = input.value.trim();
+      if (!activeConversationId || !text) return;
+      const button = document.getElementById("sendMessageButton");
+      button.disabled = true;
+      try {
+        await api("/messages/" + activeConversationId, "POST", { content: text });
+        input.value = "";
+        await openConversation(activeConversationId);
+        document.getElementById("messagesStatus").textContent = "";
+      } catch (error) { document.getElementById("messagesStatus").textContent = error.message; }
+      finally { button.disabled = false; input.focus(); }
+    });
+
+    setInterval(() => {
+      loadUnreadMessageCount();
+      if (!document.getElementById("messagesSection").hidden) {
+        if (activeConversationId) openConversation(activeConversationId);
+        else loadConversations();
+      }
+    }, 7000);
+
+    async function loadPetitions() {
+      try {
+        const list = await api("/petitions/mine");
+        rowsEl.innerHTML = list.map(p => `<tr>
+          <td><strong>${esc(p.subjectCode)}</strong><small class="table-subtitle">${esc(p.subjectName)}</small></td>
+          <td>${esc(p.semester)} ${esc(p.academicYear)}</td>
+          <td>${badge(p.status)}</td><td>${fmt(p.createdAt)}</td>
+          <td><button class="secondary" type="button" onclick="showDetail('${p._id}')">View History</button></td></tr>`).join("")
+          || "<tr><td colspan='5' class='empty-state'>You haven't submitted any petitions yet.</td></tr>";
+
+        document.getElementById("totalPetitions").textContent = list.length;
+        document.getElementById("pendingPetitions").textContent = list.filter(p => p.status === "Pending" || p.status === "Returned").length;
+        document.getElementById("reviewPetitions").textContent = list.filter(p => p.status === "Under Review" || p.status === "Endorsed").length;
+        document.getElementById("completedPetitions").textContent = list.filter(p => p.status === "Approved" || p.status === "Rejected").length;
+      } catch (error) {
+        rowsEl.innerHTML = `<tr><td colspan="5" class="msg">${esc(error.message)}</td></tr>`;
+      }
+    }
+
+    async function showDetail(id) {
+      try {
+        const d = await api("/petitions/" + id);
+        const petition = d.petition;
+        const events = [{
+          date: petition.createdAt, title: "Petition submitted",
+          actor: petition.requestedBy?.fullName || "Student",
+          comments: "The petition was successfully submitted.", type: "submitted"
+        }, ...d.approvals.map(a => ({
+          date: a.decidedAt, title: a.decision,
+          actor: a.adminId?.fullName || a.reviewerId?.fullName || (a.stage === 2 ? "Admin" : "Reviewer"),
+          comments: a.comments || "", type: a.stage === 2 ? "admin" : "reviewer"
+        }))];
+        if (petition.status === "Pending" && d.approvals.some(a => a.decision === "Returned")) {
+          events.push({
+            date: petition.updatedAt, title: "Resubmitted for review",
+            actor: petition.requestedBy?.fullName || "Student",
+            comments: "The updated petition was sent back to the reviewer.", type: "submitted"
+          });
+        }
+
+        detailEl.innerHTML = `
+          <div class="timeline-header">
+            <div class="panel-heading"><div><p class="eyebrow">PETITION HISTORY</p><h3>${esc(petition.subjectCode)} - ${esc(petition.subjectName)}</h3></div><div>${petition.status === "Returned" ? `<button type="button" onclick="editReturnedPetition('${petition._id}')">Edit and Resubmit</button>` : ""} <button class="secondary" type="button" onclick="document.getElementById('detail').innerHTML=''">Close</button></div></div>
+            <p>Current status: ${badge(petition.status)}</p>
+            <p><b>Participants:</b> ${d.students.map(s => esc(s.studentName)).join(", ") || "None listed"}</p>
+          </div>
+          <h3>Petition Progress</h3>
+          <ol class="petition-timeline">${events.map(event => `
+            <li class="timeline-event ${event.type}"><div class="timeline-marker"></div><div class="timeline-content">
+              <strong>${esc(event.title)}</strong><small>${fmt(event.date)}</small>
+              <p class="timeline-actor">By: ${esc(event.actor)}</p>
+              ${event.comments ? `<p class="timeline-comments">${esc(event.comments)}</p>` : ""}
+            </div></li>`).join("")}
+          </ol>
+          <p class="timeline-current">Latest petition status: ${badge(petition.status)}</p>`;
+        detailEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      } catch (error) { detailEl.innerHTML = `<p class="msg">${esc(error.message)}</p>`; }
+    }
+
+    function setPetitionSelectValue(id, value) {
+      const select = document.getElementById(id);
+      const selectedValue = value || "";
+      if (selectedValue && !Array.from(select.options).some(option => option.value === selectedValue)) {
+        const option = document.createElement("option");
+        option.value = selectedValue;
+        option.textContent = selectedValue;
+        select.append(option);
+      }
+      select.value = selectedValue;
+    }
+
+    async function editReturnedPetition(id) {
+      try {
+        const d = await api("/petitions/" + id);
+        const petition = d.petition;
+        if (petition.status !== "Returned")
+          throw new Error("This petition is no longer available for editing.");
+
+        document.getElementById("petForm").reset();
+        editingReturnedPetitionId = id;
+        document.getElementById("subjectCode").value = petition.subjectCode || "";
+        document.getElementById("subjectName").value = petition.subjectName || "";
+        setPetitionSelectValue("semester", petition.semester);
+        setPetitionSelectValue("academicYear", petition.academicYear);
+        document.getElementById("reason").value = petition.reason || "";
+        selectedPetitionFriendIds.clear();
+        document.getElementById("friendInvitePanel").hidden = true;
+        document.getElementById("students").value = d.students.map(s =>
+          [s.studentId || "", s.studentName || "", s.program || "", s.yearLevel ?? ""].join(", ")
+        ).join("\n");
+
+        const latestReturn = [...d.approvals].reverse().find(a => a.decision === "Returned");
+        const notice = document.getElementById("resubmitNotice");
+        notice.textContent = latestReturn?.comments
+          ? `Reviewer feedback: ${latestReturn.comments}`
+          : "Please address the reviewer feedback before resubmitting.";
+        notice.hidden = false;
+        document.getElementById("petPageEyebrow").textContent = "UPDATE REQUEST";
+        document.getElementById("petPageTitle").textContent = "Edit Returned Petition";
+        document.getElementById("petPageDescription").textContent = "Update the returned details and send the petition back to the reviewer.";
+        document.getElementById("petFormHeading").textContent = "Edit Petition Information";
+        document.getElementById("petSubmitButton").textContent = "Resubmit to Reviewer";
+        document.getElementById("formMsg").textContent = "";
+        showSection("submit");
+      } catch (error) {
+        const message = document.createElement("p");
+        message.className = "msg";
+        message.contentContent = error.message;
+        detailEl.appendChild(message);
+      }
+    }
+
+    function notificationMarkup(n, compact = false) {
+      return `<div class="notification-item ${n.isRead ? "" : "unread"}">
+        <span class="notification-dot"></span><div class="notification-copy"><p>${esc(n.message)}</p><small>${fmt(n.createdAt)}</small></div>
+        ${n.isRead ? "" : `<button class="text-button" type="button" onclick="markRead('${n._id}')">Mark read</button>`}
+      </div>`;
+    }
+
+    async function loadNotes(checkForNew = false) {
+      try {
+        const list = await api("/notifications");
+        const unread = list.filter(n => !n.isRead).length;
+        document.getElementById("unreadCount").textContent = unread;
+        document.getElementById("unreadCount").hidden = unread === 0;
+        document.getElementById("sidebarUnread").textContent = unread;
+        document.getElementById("sidebarUnread").hidden = unread === 0;
+        notesEl.innerHTML = list.map(n => notificationMarkup(n)).join("") || '<p class="empty-state">You have no notifications yet.</p>';
+        dropdownNotesEl.innerHTML = list.slice(0, 6).map(n => notificationMarkup(n, true)).join("") || '<p class="empty-state">No notifications yet.</p>';
+
+        const currentIds = new Set(list.map(n => n._id));
+        if (knownNotificationIds && checkForNew) {
+          list.filter(n => !knownNotificationIds.has(n._id)).slice(0, 3).forEach(showToast);
+        }
+        knownNotificationIds = currentIds;
+      } catch (error) {
+        notesEl.innerHTML = `<p class="msg">${esc(error.message)}</p>`;
+        dropdownNotesEl.innerHTML = `<p class="msg">${esc(error.message)}</p>`;
+      }
+    }
+
+    function showToast(notification) {
+      const toast = document.createElement("div");
+      toast.className = "notification-toast";
+      toast.innerHTML = `<strong>New notification</strong><p>${esc(notification.message)}</p><small>${fmt(notification.createdAt)}</small>`;
+      document.getElementById("toastContainer").appendChild(toast);
+      setTimeout(() => toast.remove(), 6500);
+    }
+
+    async function markRead(id) {
+      try { await api(`/notifications/${id}/read`, "PATCH"); await loadNotes(); }
+      catch (error) { alert(error.message); }
+    }
+
+    notificationBell.addEventListener("click", () => {
+      notificationDropdown.hidden = !notificationDropdown.hidden;
+      notificationBell.setAttribute("aria-expanded", String(!notificationDropdown.hidden));
+      if (!notificationDropdown.hidden) loadNotes();
+    });
+    document.addEventListener("click", event => {
+      if (!event.target.closest(".notification-area")) {
+        notificationDropdown.hidden = true;
+        notificationBell.setAttribute("aria-expanded", "false");
+      }
+    });
+
+    document.getElementById("petForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const resubmissionId = editingReturnedPetitionId;
+      const studentsList = document.getElementById("students").value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
+        const [studentId, studentName, program, yearLevel] = line.split(",").map(value => value.trim());
+        return { studentId, studentName, program, yearLevel: Number(yearLevel) || undefined };
+      });
+      const message = document.getElementById("formMsg");
+      const submitButton = document.getElementById("petSubmitButton");
+      submitButton.disabled = true;
+      try {
+        const petitionData = {
+          subjectCode: document.getElementById("subjectCode").value,
+          subjectName: document.getElementById("subjectName").value,
+          semester: document.getElementById("semester").value,
+          academicYear: document.getElementById("academicYear").value,
+          reason: document.getElementById("reason").value,
+          students: studentsList,
+          friendIds: resubmissionId ? [] : [...selectedPetitionFriendIds]
+        };
+        await api(
+          resubmissionId ? `/petitions/${resubmissionId}/resubmit` : "/petitions",
+          resubmissionId ? "PATCH" : "POST",
+          petitionData
+        );
+        const selectedCount = petitionData.friendIds.length;
+        resetPetitionForm();
+        await loadPetitions();
+        showSection("petitions");
+        if (!resubmissionId && selectedCount) {
+          const listMessage = document.getElementById("petitionListMessage");
+          listMessage.className = "ok";
+          listMessage.textContent = "Petition submitted. " + selectedCount + " friend invitation(s) sent. They will appear as participants after accepting.";
+        }
+        if (resubmissionId) {
+          const listMessage = document.getElementById("petitionListMessage");
+          listMessage.className = "ok";
+          listMessage.textContent = "Petition resubmitted to the reviewer.";
+        }
+      } catch (error) { message.className = "msg"; message.contentContent = error.message; }
+      finally { submitButton.disabled = false; }
+    });
+
+    loadPetitions();
+    loadNotes();
+    setInterval(() => loadNotes(true), 20000);
+  </script>
+</body>
+</html>
