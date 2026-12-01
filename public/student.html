@@ -588,6 +588,7 @@
     });
 
     setInterval(() => {
+      loadUnreadMessageCount();
       if (!document.getElementById("messagesSection").hidden) {
         if (activeConversationId) openConversation(activeConversationId);
         else loadConversations();
