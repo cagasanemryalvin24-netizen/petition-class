@@ -80,7 +80,16 @@
             </label>
           </div>
           <label>Reason for Petition<textarea id="reason" rows="4" placeholder="Explain why this petition is being requested." required></textarea></label>
-          <label>Participating Students <span class="field-hint">(One student per line: studentId, name, program, yearLevel)</span><textarea id="students" rows="5" placeholder="2024-0001, Juan Dela Cruz, BSIT, 3"></textarea></label>
+          <div id="friendInvitePanel" class="participant-panel">
+            <div class="participant-panel-heading"><div><h3>Invite Friends</h3><p>Choose friends to invite. They must accept before appearing as participants.</p></div><button class="secondary" type="button" onclick="loadInviteFriends()">Refresh</button></div>
+            <div id="inviteFriendChoices" class="invite-friend-choices"><p class="empty-state">Loading your friends...</p></div>
+            <div id="selectedFriendList" class="selected-friend-list"><p class="empty-state">No friends selected yet.</p></div>
+          </div>
+          <label>Other Participating Students <span class="field-hint">(For classmates without an account: one per line, studentId, name, program, yearLevel)</span><textarea id="students" rows="4" placeholder="2024-0001, Juan Dela Cruz, BSIT, 3"></textarea></label>
+          <div id="petitionInvitationsPanel" class="participant-panel">
+            <div class="participant-panel-heading"><div><h3>Petition Invitations</h3><p>Respond to invitations from your friends to join their petitions.</p></div><button class="secondary" type="button" onclick="loadPetitionInvitations()">Refresh</button></div>
+            <div id="petitionInvitationList" class="invitation-list"><p class="empty-state">Loading invitations...</p></div>
+          </div>
           <div class="form-actions"><button type="button" class="secondary" onclick="cancelPetitionForm()">Cancel</button><button id="petSubmitButton" type="submit">Submit Petition</button></div>
           <p id="formMsg" role="status"></p>
         </form>
@@ -167,6 +176,8 @@
     const notificationDropdown = document.getElementById("notificationDropdown");
     let knownNotificationIds = null;
     let editingReturnedPetitionId = null;
+    let petitionInviteFriends = [];
+    const selectedPetitionFriendIds = new Set();
 
     function showSection(section) {
       const sections = {
@@ -185,6 +196,7 @@
       if (section === "notifications") loadNotes();
       if (section === "profile") loadProfile();
       if (section === "friends") refreshFriends();
+      if (section === "submit") { loadInviteFriends(); loadPetitionInvitations(); }
     }
 
     function resetPetitionForm() {
@@ -198,6 +210,9 @@
       document.getElementById("resubmitNotice").hidden = true;
       document.getElementById("formMsg").textContent = "";
       document.getElementById("formMsg").className = "";
+      selectedPetitionFriendIds.clear();
+      renderSelectedPetitionFriends();
+      document.getElementById("friendInvitePanel").hidden = false;
     }
 
     function startNewPetition() {
@@ -412,6 +427,78 @@
       if (event.key === "Enter") { event.preventDefault(); searchStudents(); }
     });
 
+
+    async function loadInviteFriends() {
+      const container = document.getElementById("inviteFriendChoices");
+      try {
+        petitionInviteFriends = await api("/friends");
+        container.innerHTML = petitionInviteFriends.map(friend => {
+          const checked = selectedPetitionFriendIds.has(String(friend._id)) ? "checked" : "";
+          return '<label class="invite-friend-option"><input type="checkbox" value="' + esc(friend._id) + '" ' + checked +
+            ' onchange="togglePetitionFriend(this.value, this.checked)"><span><strong>' + esc(friend.fullName) +
+            '</strong><small>' + esc(friend.program || "Program not provided") + '</small></span></label>';
+        }).join("") || '<p class="empty-state">Add friends first to invite them to a petition.</p>';
+        renderSelectedPetitionFriends();
+      } catch (error) {
+        container.innerHTML = '<p class="msg">' + esc(error.message) + '</p>';
+      }
+    }
+
+    function togglePetitionFriend(friendId, checked) {
+      if (checked) selectedPetitionFriendIds.add(String(friendId));
+      else selectedPetitionFriendIds.delete(String(friendId));
+      renderSelectedPetitionFriends();
+    }
+
+    function renderSelectedPetitionFriends() {
+      const container = document.getElementById("selectedFriendList");
+      if (!container) return;
+      const selected = petitionInviteFriends.filter(friend => selectedPetitionFriendIds.has(String(friend._id)));
+      container.innerHTML = selected.map(friend =>
+        '<span class="selected-friend-chip">' + esc(friend.fullName) +
+        '<button type="button" aria-label="Remove ' + esc(friend.fullName) + '" onclick="removePetitionFriend(\'' + esc(friend._id) + '\')">×</button></span>'
+      ).join("") || '<p class="empty-state">No friends selected yet.</p>';
+    }
+
+    function removePetitionFriend(friendId) {
+      selectedPetitionFriendIds.delete(String(friendId));
+      loadInviteFriends();
+    }
+
+    async function loadPetitionInvitations() {
+      const container = document.getElementById("petitionInvitationList");
+      try {
+        const invitations = await api("/petitions/invitations/mine");
+        container.innerHTML = invitations.map(item => {
+          const petition = item.petitionId;
+          const inviter = item.inviterId;
+          return '<div class="invitation-card"><div><strong>' + esc(petition.subjectCode) + ' - ' +
+            esc(petition.subjectName) + '</strong><p>Invited by ' + esc(inviter.fullName) +
+            ' · ' + esc(petition.semester) + ' Semester, ' + esc(petition.academicYear) +
+            '</p></div><div class="invitation-actions"><button type="button" onclick="respondPetitionInvitation(\'' +
+            item._id + '\',\'accept\')">Accept</button><button class="secondary" type="button" onclick="respondPetitionInvitation(\'' +
+            item._id + '\',\'decline\')">Decline</button></div></div>';
+        }).join("") || '<p class="empty-state">You have no pending petition invitations.</p>';
+      } catch (error) {
+        container.innerHTML = '<p class="msg">' + esc(error.message) + '</p>';
+      }
+    }
+
+    async function respondPetitionInvitation(invitationId, action) {
+      try {
+        const result = await api("/petitions/invitations/" + invitationId, "PATCH", { action });
+        const message = document.getElementById("formMsg");
+        message.className = "ok";
+        message.textContent = result.message;
+        await loadPetitionInvitations();
+        await loadNotes();
+      } catch (error) {
+        const message = document.getElementById("formMsg");
+        message.className = "msg";
+        message.textContent = error.message;
+      }
+    }
+
     async function loadPetitions() {
       try {
         const list = await api("/petitions/mine");
@@ -497,6 +584,8 @@
         setPetitionSelectValue("semester", petition.semester);
         setPetitionSelectValue("academicYear", petition.academicYear);
         document.getElementById("reason").value = petition.reason || "";
+        selectedPetitionFriendIds.clear();
+        document.getElementById("friendInvitePanel").hidden = true;
         document.getElementById("students").value = d.students.map(s =>
           [s.studentId || "", s.studentName || "", s.program || "", s.yearLevel ?? ""].join(", ")
         ).join("\n");
@@ -593,16 +682,23 @@
           semester: document.getElementById("semester").value,
           academicYear: document.getElementById("academicYear").value,
           reason: document.getElementById("reason").value,
-          students: studentsList
+          students: studentsList,
+          friendIds: resubmissionId ? [] : [...selectedPetitionFriendIds]
         };
         await api(
           resubmissionId ? `/petitions/${resubmissionId}/resubmit` : "/petitions",
           resubmissionId ? "PATCH" : "POST",
           petitionData
         );
+        const selectedCount = petitionData.friendIds.length;
         resetPetitionForm();
         await loadPetitions();
         showSection("petitions");
+        if (!resubmissionId && selectedCount) {
+          const listMessage = document.getElementById("petitionListMessage");
+          listMessage.className = "ok";
+          listMessage.textContent = "Petition submitted. " + selectedCount + " friend invitation(s) sent. They will appear as participants after accepting.";
+        }
         if (resubmissionId) {
           const listMessage = document.getElementById("petitionListMessage");
           listMessage.className = "ok";
