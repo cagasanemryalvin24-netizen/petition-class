@@ -1,68 +1,120 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Admin - Petition System</title>
-<link rel="stylesheet" href="style.css"></head>
-<body>
-<header><h1>Admin Dashboard</h1><button class="secondary" onclick="logout()">Log out</button></header>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Dashboard - Petition Portal</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="admin-page">
+  <header class="student-topbar">
+    <div class="student-brand">
+      <span class="student-brand-mark">P</span>
+      <div><strong>Petition Portal</strong><small>Admin Workspace</small></div>
+    </div>
+    <button class="topbar-logout" type="button" onclick="logout()">Log out</button>
+  </header>
 
-<div class="stats-grid" id="statsGrid">
-  <div class="stat-card"><span>Total Petitions</span><strong id="statTotal">—</strong></div>
-  <div class="stat-card pending-stat"><span>Pending</span><strong id="statPending">—</strong></div>
-  <div class="stat-card review-stat"><span>Under Review</span><strong id="statUnderReview">—</strong></div>
-  <div class="stat-card returned-stat"><span>Returned</span><strong id="statReturned">—</strong></div>
-  <div class="stat-card endorsed-stat"><span>Endorsed</span><strong id="statEndorsed">—</strong></div>
-  <div class="stat-card approved-stat"><span>Approved</span><strong id="statApproved">—</strong></div>
-  <div class="stat-card rejected-stat"><span>Rejected</span><strong id="statRejected">—</strong></div>
-</div>
-<p id="statsMsg" class="msg" role="status"></p>
+  <div class="student-layout">
+    <aside class="student-sidebar" aria-label="Admin navigation">
+      <div class="sidebar-label">ADMIN MENU</div>
+      <button class="sidebar-link active" type="button" data-section="overview" onclick="showSection('overview')"><span aria-hidden="true">▦</span> Overview</button>
+      <button class="sidebar-link" type="button" data-section="records" onclick="showSection('records')"><span aria-hidden="true">▤</span> Petition Records</button>
+      <button class="sidebar-link" type="button" data-section="approvals" onclick="showSection('approvals')"><span aria-hidden="true">✓</span> Final Approvals</button>
+      <button class="sidebar-link" type="button" data-section="users" onclick="showSection('users')"><span aria-hidden="true">◎</span> Manage Users</button>
+      <div class="sidebar-bottom">
+        <div class="sidebar-help"><strong>Admin workspace</strong><small>Review petitions, manage roles, and monitor activity from one place.</small></div>
+      </div>
+    </aside>
 
-<div class="card">
-  <div class="card">
-  <h2>Search &amp; Filter Petition Records</h2>
-  <p>Search petition subjects or student names, then narrow the list using status, semester, academic year, or sorting.</p>
-  <input id="recordSearch" type="search" placeholder="Search subject code, subject name, or student name" oninput="filterRecords()">
-  <div class="filter-grid">
-    <select id="recordStatus" onchange="filterRecords()"><option value="">All statuses</option>
-      <option>Pending</option><option>Under Review</option><option>Returned</option><option>Endorsed</option><option>Approved</option><option>Rejected</option>
-    </select>
-    <select id="recordSemester" onchange="filterRecords()"><option value="">All semesters</option></select>
-    <select id="recordYear" onchange="filterRecords()"><option value="">All academic years</option></select>
-    <select id="recordSort" onchange="filterRecords()"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select>
+    <main class="student-main">
+      <section id="overviewSection" class="student-view">
+        <div class="page-heading"><div><p class="eyebrow">ADMINISTRATION</p><h1>Overview</h1><p>Monitor petition activity and jump to the work that needs attention.</p></div></div>
+        <div class="student-stat-grid">
+          <div class="student-stat"><span>Total petitions</span><strong id="statTotal">—</strong></div>
+          <div class="student-stat pending-stat"><span>Pending</span><strong id="statPending">—</strong></div>
+          <div class="student-stat review-stat"><span>Under review</span><strong id="statUnderReview">—</strong></div>
+          <div class="student-stat returned-stat"><span>Returned</span><strong id="statReturned">—</strong></div>
+          <div class="student-stat endorsed-stat"><span>Endorsed</span><strong id="statEndorsed">—</strong></div>
+          <div class="student-stat approved-stat"><span>Approved</span><strong id="statApproved">—</strong></div>
+          <div class="student-stat rejected-stat"><span>Rejected</span><strong id="statRejected">—</strong></div>
+        </div>
+        <p id="statsMsg" class="msg" role="status"></p>
+        <div class="admin-quick-links">
+          <button type="button" onclick="showSection('records')">Search petition records</button>
+          <button type="button" class="secondary" onclick="showSection('approvals')">Review final approvals</button>
+        </div>
+      </section>
+
+      <section id="recordsSection" class="student-view" hidden>
+        <div class="page-heading"><div><p class="eyebrow">PETITION ACTIVITY</p><h1>Petition Records</h1><p>Search and filter petitions across all statuses, semesters, and academic years.</p></div></div>
+        <div class="student-panel">
+          <div class="panel-heading"><div><h2>Search &amp; Filter</h2><p>Search by subject or student, then narrow the results.</p></div></div>
+          <input id="recordSearch" type="search" placeholder="Search subject code, subject name, or student name" oninput="filterRecords()">
+          <div class="filter-grid">
+            <select id="recordStatus" aria-label="Filter by status" onchange="filterRecords()"><option value="">All statuses</option>
+              <option>Pending</option><option>Under Review</option><option>Returned</option><option>Endorsed</option><option>Approved</option><option>Rejected</option>
+            </select>
+            <select id="recordSemester" aria-label="Filter by semester" onchange="filterRecords()"><option value="">All semesters</option></select>
+            <select id="recordYear" aria-label="Filter by academic year" onchange="filterRecords()"><option value="">All academic years</option></select>
+            <select id="recordSort" aria-label="Sort petition records" onchange="filterRecords()"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select>
+          </div>
+          <p id="recordCount" role="status"></p>
+          <div class="table-wrap"><table><thead><tr><th>Subject</th><th>Student</th><th>Semester / Year</th><th>Status</th><th>Submitted</th></tr></thead>
+          <tbody id="recordRows"></tbody></table></div>
+        </div>
+      </section>
+
+      <section id="approvalsSection" class="student-view" hidden>
+        <div class="page-heading"><div><p class="eyebrow">ACTION REQUIRED</p><h1>Final Approvals</h1><p>Only petitions endorsed by a reviewer appear in this queue.</p></div></div>
+        <div class="student-panel">
+          <div class="panel-heading"><div><h2>Awaiting final approval</h2><p>Review the history and record an explained final decision.</p></div></div>
+          <div class="table-wrap"><table><thead><tr><th>Subject</th><th>Requested by</th><th>Submitted</th><th>Action</th></tr></thead>
+          <tbody id="petitionRows"></tbody></table></div>
+        </div>
+        <div class="student-panel" id="petitionPanel" hidden>
+          <div class="panel-heading"><div><p class="eyebrow">PETITION REVIEW</p><h2 id="petitionTitle"></h2></div></div>
+          <p id="petitionReason"></p>
+          <p><b>Participants:</b> <span id="participants"></span></p>
+          <h3>Review and decision history</h3><ul id="approvalHistory"></ul>
+          <h3>Admin final decision</h3>
+          <p>Choose whether to approve or reject this endorsed petition. An explanation is required.</p>
+          <select id="finalDecision" aria-label="Final decision"><option>Approved</option><option>Rejected</option></select>
+          <textarea id="adminComments" rows="3" placeholder="Required admin comment" aria-label="Required admin comment"></textarea>
+          <button id="submitFinal" type="button" onclick="submitFinalDecision()">Submit final decision</button>
+          <p id="petitionMsg" role="status"></p>
+        </div>
+      </section>
+
+      <section id="usersSection" class="student-view" hidden>
+        <div class="page-heading"><div><p class="eyebrow">ACCESS CONTROL</p><h1>Manage Users</h1><p>Review account details and update user roles.</p></div></div>
+        <div class="student-panel">
+          <div class="panel-heading"><div><h2>Users &amp; Roles</h2><p>Role changes take effect immediately.</p></div></div>
+          <div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th></tr></thead>
+          <tbody id="userRows"></tbody></table></div>
+          <p id="userMsg" role="status"></p>
+        </div>
+      </section>
+    </main>
   </div>
-  <p id="recordCount" role="status"></p>
-  <table><thead><tr><th>Subject</th><th>Student</th><th>Semester / Year</th><th>Status</th><th>Submitted</th></tr></thead>
-  <tbody id="recordRows"></tbody></table>
-</div>
-
-<h2>Petitions Awaiting Final Approval</h2>
-  <p>Only petitions endorsed by a reviewer appear in this queue.</p>
-  <table><thead><tr><th>Subject</th><th>Requested by</th><th>Submitted</th><th></th></tr></thead>
-  <tbody id="petitionRows"></tbody></table>
-</div>
-
-<div class="card" id="petitionPanel" hidden>
-  <h2 id="petitionTitle"></h2>
-  <p id="petitionReason"></p>
-  <p><b>Participants:</b> <span id="participants"></span></p>
-  <h3>Review and decision history</h3><ul id="approvalHistory"></ul>
-  <h3>Admin final decision</h3>
-  <p>Choose whether to approve or reject this endorsed petition. An explanation is required.</p>
-  <select id="finalDecision"><option>Approved</option><option>Rejected</option></select>
-  <textarea id="adminComments" rows="3" placeholder="Required admin comment"></textarea>
-  <button id="submitFinal" onclick="submitFinalDecision()">Submit final decision</button>
-  <p id="petitionMsg"></p>
-</div>
-
-<div class="card">
-  <h2>Manage Users &amp; Roles</h2>
-  <table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th></tr></thead>
-  <tbody id="userRows"></tbody></table>
-  <p id="userMsg"></p>
-</div>
 
 <script src="common.js"></script>
 <script>
 guard("admin");
 let currentPetitionId = null;
+
+function showSection(section) {
+  const sections = {
+    overview: document.getElementById("overviewSection"),
+    records: document.getElementById("recordsSection"),
+    approvals: document.getElementById("approvalsSection"),
+    users: document.getElementById("usersSection")
+  };
+  Object.entries(sections).forEach(([key, element]) => { element.hidden = key !== section; });
+  document.querySelectorAll(".sidebar-link[data-section]").forEach(button => {
+    button.classList.toggle("active", button.dataset.section === section);
+  });
+}
 
 async function loadStats() {
   const fields = {

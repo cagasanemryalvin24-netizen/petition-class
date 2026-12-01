@@ -60,6 +60,11 @@ body.auth > .logo { align-self: center; width: 56px; }
 body.auth form { padding: 28px; }
 body.auth form button { width: 100%; padding: 11px; margin-top: 4px; }
 body.auth form p { text-align: center; margin: 12px 0 0; font-size: 14px; }
+.password-field { display:flex; align-items:center; gap:8px; margin:6px 0 12px; }
+.password-field input { flex:1; min-width:0; width:auto; margin:0; }
+.auth form button.password-toggle { flex:0 0 auto; width:auto; margin:0; padding:8px 11px; background:#eef2f9; color:var(--navy); font-size:13px; }
+.auth form button.password-toggle:hover { background:#eff4ff; }
+.auth form button.password-toggle:focus-visible { outline:2px solid var(--blue); outline-offset:1px; }
 a { color: var(--blue); font-weight: 600; text-decoration: none; } a:hover { text-decoration: underline; }
 
 /* admin petition statistics */
@@ -270,4 +275,25 @@ body.student-page { max-width: none; width: 100%; margin: 0; min-height: 100vh; 
 @media (max-width:620px) {
   .profile-photo-row { align-items:flex-start; flex-direction:column; gap:12px; }
   .profile-photo { width:92px; height:92px; flex-basis:92px; }
+}
+
+/* Admin dashboard layout */
+body.admin-page { max-width:none; width:100%; margin:0; min-height:100vh; background:#f4f6fb; }
+.admin-page > .student-layout { width:100%; max-width:none; margin:0; min-height:calc(100vh - 70px); }
+.admin-page .student-stat-grid { grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); }
+.admin-page .student-stat { border-left:4px solid var(--navy); }
+.admin-page .student-stat.pending-stat { border-left-color:#d97706; }
+.admin-page .student-stat.review-stat { border-left-color:#2563eb; }
+.admin-page .student-stat.returned-stat { border-left-color:#ea580c; }
+.admin-page .student-stat.endorsed-stat { border-left-color:#7c3aed; }
+.admin-page .student-stat.approved-stat { border-left-color:#059669; }
+.admin-page .student-stat.rejected-stat { border-left-color:#dc2626; }
+.admin-quick-links { display:flex; flex-wrap:wrap; gap:10px; padding:20px; background:#fff; border:1px solid var(--line); border-radius:13px; box-shadow:0 2px 9px rgba(20,48,95,.045); }
+.admin-page #statsMsg { margin:0 0 16px; }
+.admin-page #petitionPanel h2 { margin:0; }
+.admin-page #petitionPanel > p { line-height:1.6; }
+@media (max-width:620px) {
+  .admin-page > .student-layout { min-height:calc(100vh - 62px); }
+  .admin-page .student-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .admin-quick-links { padding:14px; }
 }
