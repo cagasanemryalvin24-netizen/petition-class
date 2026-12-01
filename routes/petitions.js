@@ -3,6 +3,10 @@ const Petition = require("../models/Petition");
 const PetitionStudent = require("../models/PetitionStudent");
 const Approval = require("../models/Approval");
 const Notification = require("../models/Notification");
+const FriendRequest = require("../models/FriendRequest");
+const User = require("../models/User");
+const PetitionInvitation = require("../models/PetitionInvitation");
+const mongoose = require("mongoose");
 const { requireAuth, requireRole } = require("../middleware/auth");
 
 router.use(requireAuth);
@@ -16,16 +20,98 @@ const fail = (res, e) => {
 // Student submits a petition
 router.post("/", requireRole("student"), async (req, res) => {
   try {
-    const { subjectCode, subjectName, semester, academicYear, reason, students = [] } = req.body;
+    const { subjectCode, subjectName, semester, academicYear, reason, students = [], friendIds = [] } = req.body;
     if (!subjectCode || !subjectName || !semester || !academicYear || !reason)
       return res.status(400).json({ message: "Fill all required fields." });
+    if (!Array.isArray(students) || !Array.isArray(friendIds))
+      return res.status(400).json({ message: "Participants must be provided as lists." });
+    const uniqueFriendIds = [...new Set(friendIds.map(String))];
+    if (uniqueFriendIds.some(id => !mongoose.isValidObjectId(id) || id === req.user.id))
+      return res.status(400).json({ message: "One or more selected friends are invalid." });
+    if (uniqueFriendIds.length) {
+      const accepted = await FriendRequest.find({ status: "accepted", $or: [
+        { requester: req.user.id, recipient: { $in: uniqueFriendIds } },
+        { recipient: req.user.id, requester: { $in: uniqueFriendIds } }
+      ] });
+      const acceptedIds = new Set(accepted.map(item =>
+        String(item.requester) === req.user.id ? String(item.recipient) : String(item.requester)
+      ));
+      if (uniqueFriendIds.some(id => !acceptedIds.has(id)))
+        return res.status(403).json({ message: "You can only invite students who are currently your friends." });
+    }
     const petition = await Petition.create({
       subjectCode, subjectName, semester, academicYear, reason, requestedBy: req.user.id
     });
     const valid = students.filter(s => s && s.studentName);
     if (valid.length)
       await PetitionStudent.insertMany(valid.map(s => ({ ...s, petitionId: petition._id })));
-    res.status(201).json(petition);
+    if (uniqueFriendIds.length) {
+      const inviter = await User.findById(req.user.id).select("fullName");
+      const invitees = await User.find({ _id: { $in: uniqueFriendIds }, role: "student" }).select("_id fullName email");
+      await PetitionInvitation.insertMany(invitees.map(user => ({
+        petitionId: petition._id, inviterId: req.user.id, inviteeId: user._id
+      })));
+      await Notification.insertMany(invitees.map(user => ({
+        userId: user._id, petitionId: petition._id,
+        message: (inviter?.fullName || "A student") + " invited you to join the petition for " + petition.subjectCode + ". Please accept or decline the invitation in Submit Petition."
+      })));
+    }
+    res.status(201).json({ ...petition.toObject(), invitationsSent: uniqueFriendIds.length });
+  } catch (e) { fail(res, e); }
+});
+
+
+ // Student views invitations addressed to them. Keep this route before "/:id".
+router.get("/invitations/mine", requireRole("student"), async (req, res) => {
+  try {
+    const invitations = await PetitionInvitation.find({ inviteeId: req.user.id, status: "pending" })
+      .populate("petitionId", "subjectCode subjectName semester academicYear requestedBy")
+      .populate("inviterId", "fullName email")
+      .sort({ createdAt: -1 });
+    res.json(invitations.filter(item => item.petitionId && item.inviterId));
+  } catch (e) { fail(res, e); }
+});
+
+router.patch("/invitations/:invitationId", requireRole("student"), async (req, res) => {
+  try {
+    const { action } = req.body;
+    if (!["accept", "decline"].includes(action))
+      return res.status(400).json({ message: "Choose accept or decline." });
+    const invitation = await PetitionInvitation.findOne({
+      _id: req.params.invitationId, inviteeId: req.user.id, status: "pending"
+    }).populate("petitionId");
+    if (!invitation || !invitation.petitionId)
+      return res.status(404).json({ message: "Invitation not found or already answered." });
+
+    if (action === "accept") {
+      const user = await User.findById(req.user.id).select("fullName email program yearLevel");
+      await PetitionStudent.updateOne(
+        { petitionId: invitation.petitionId._id, userId: user._id },
+        { $setOnInsert: {
+          petitionId: invitation.petitionId._id, userId: user._id,
+          studentId: user.email, studentEmail: user.email,
+          studentName: user.fullName, program: user.program,
+          yearLevel: Number.parseInt(user.yearLevel, 10) || undefined
+        } },
+        { upsert: true }
+      );
+      invitation.status = "accepted";
+      await invitation.save();
+      await Notification.create({
+        userId: invitation.inviterId, petitionId: invitation.petitionId._id,
+        message: user.fullName + " accepted your invitation to join the petition for " + invitation.petitionId.subjectCode + "."
+      });
+      return res.json({ message: "You accepted the petition invitation. You are now listed as a participant." });
+    }
+
+    invitation.status = "declined";
+    await invitation.save();
+    const invitee = await User.findById(req.user.id).select("fullName");
+    await Notification.create({
+      userId: invitation.inviterId, petitionId: invitation.petitionId._id,
+      message: invitee.fullName + " declined your invitation to join the petition for " + invitation.petitionId.subjectCode + "."
+    });
+    res.json({ message: "Invitation declined." });
   } catch (e) { fail(res, e); }
 });
 
