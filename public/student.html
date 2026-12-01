@@ -120,6 +120,8 @@
         <p id="friendsMessage" role="status"></p>
       </section>
 
+      <section id="messagesSection" class="student-view" hidden><div class="page-heading"><div><p class="eyebrow">STUDENT COMMUNITY</p><h1>Messages</h1><p>Chat privately with your accepted friends.</p></div><button class="secondary" type="button" onclick="loadConversations()">Refresh</button></div><div class="messages-layout student-panel"><aside class="conversation-sidebar"><h2>Conversations</h2><div id="conversationList"><p class="empty-state">Loading conversations...</p></div></aside><section class="chat-panel"><div id="chatHeader" class="chat-header"><strong>Select a friend</strong></div><div id="chatMessages" class="chat-messages"><p class="empty-state">Choose a conversation to start messaging.</p></div><form id="messageForm" class="message-compose"><input id="messageInput" type="text" maxlength="2000" placeholder="Write a message..." disabled><button id="sendMessageButton" type="submit" disabled>Send</button></form></section></div><p id="messagesStatus" role="status"></p></section>
+
       <section id="profileSection" class="student-view" hidden>
         <div class="page-heading"><div><p class="eyebrow">ACCOUNT SETTINGS</p><h1>My Profile</h1><p>Manage your personal information and account security.</p></div></div>
         <form id="profileForm" class="student-panel profile-panel">
@@ -178,6 +180,9 @@
     let knownNotificationIds = null;
     let editingReturnedPetitionId = null;
     let petitionInviteFriends = [];
+    let activeConversationId = null;
+    let messageRefreshHandle = null;
+    const currentUserId = JSON.parse(atob(localStorage.getItem("token").split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).id;
     const selectedPetitionFriendIds = new Set();
 
     function showSection(section) {
@@ -186,7 +191,8 @@
         submit: document.getElementById("submitSection"),
         notifications: document.getElementById("notificationsSection"),
         profile: document.getElementById("profileSection"),
-        friends: document.getElementById("friendsSection")
+        friends: document.getElementById("friendsSection"),
+        messages: document.getElementById("messagesSection")
       };
       Object.entries(sections).forEach(([key, element]) => { element.hidden = key !== section; });
       document.querySelectorAll(".sidebar-link[data-section]").forEach(button => {
@@ -197,6 +203,7 @@
       if (section === "notifications") loadNotes();
       if (section === "profile") loadProfile();
       if (section === "friends") refreshFriends();
+      if (section === "messages") { loadConversations(); loadUnreadMessageCount(); }
       if (section === "submit") { loadInviteFriends(); loadPetitionInvitations(); }
     }
 
