@@ -1,6 +1,7 @@
 const router = require("express").Router();
 const User = require("../models/User");
 const Petition = require("../models/Petition");
+const PetitionStudent = require("../models/PetitionStudent");
 const Approval = require("../models/Approval");
 const Notification = require("../models/Notification");
 const { requireAuth, requireRole } = require("../middleware/auth");
@@ -59,7 +60,17 @@ router.get("/all-petitions", async (req, res) => {
     const petitions = await Petition.find()
       .populate("requestedBy", "fullName email")
       .sort({ createdAt: -1 });
-    res.json(petitions);
+    const participantCounts = petitions.length
+      ? await PetitionStudent.aggregate([
+        { $match: { petitionId: { $in: petitions.map(petition => petition._id) } } },
+        { $group: { _id: "$petitionId", count: { $sum: 1 } } }
+      ])
+      : [];
+    const countsByPetition = new Map(participantCounts.map(item => [String(item._id), item.count]));
+    res.json(petitions.map(petition => ({
+      ...petition.toObject(),
+      participantCount: countsByPetition.get(String(petition._id)) || 0
+    })));
   } catch (e) {
     console.error(e);
     res.status(500).json({ message: "Could not load petition records." });

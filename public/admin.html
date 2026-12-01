@@ -22,6 +22,7 @@
       <button class="sidebar-link" type="button" data-section="records" onclick="showSection('records')"><span aria-hidden="true">▤</span> Petition Records</button>
       <button class="sidebar-link" type="button" data-section="approvals" onclick="showSection('approvals')"><span aria-hidden="true">✓</span> Final Approvals</button>
       <button class="sidebar-link" type="button" data-section="users" onclick="showSection('users')"><span aria-hidden="true">◎</span> Manage Users</button>
+      <button class="sidebar-link" type="button" data-section="profile" onclick="showSection('profile')"><span aria-hidden="true">⚙</span> My Profile</button>
       <div class="sidebar-bottom">
         <div class="sidebar-help"><strong>Admin workspace</strong><small>Review petitions, manage roles, and monitor activity from one place.</small></div>
       </div>
@@ -60,8 +61,17 @@
             <select id="recordSort" aria-label="Sort petition records" onchange="filterRecords()"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select>
           </div>
           <p id="recordCount" role="status"></p>
-          <div class="table-wrap"><table><thead><tr><th>Subject</th><th>Student</th><th>Semester / Year</th><th>Status</th><th>Submitted</th></tr></thead>
+          <div class="table-wrap"><table><thead><tr><th>Subject</th><th>Student</th><th>Semester / Year</th><th>Status</th><th>Submitted</th><th>Participants</th><th>Details</th></tr></thead>
           <tbody id="recordRows"></tbody></table></div>
+        </div>
+        <div id="recordDetailPanel" class="student-panel" hidden>
+          <div class="panel-heading">
+            <div><p class="eyebrow">PARTICIPANTS</p><h2 id="recordDetailTitle"></h2><p id="recordParticipantCount"></p></div>
+            <button type="button" class="secondary" onclick="closeRecordDetails()">Close</button>
+          </div>
+          <p id="recordDetailMessage" role="status"></p>
+          <div class="table-wrap"><table><thead><tr><th>Student ID</th><th>Name</th><th>Email</th><th>Program</th><th>Year Level</th><th>Petition Role</th></tr></thead>
+          <tbody id="recordParticipantRows"></tbody></table></div>
         </div>
       </section>
 
@@ -95,6 +105,30 @@
           <p id="userMsg" role="status"></p>
         </div>
       </section>
+
+      <section id="profileSection" class="student-view" hidden>
+        <div class="page-heading"><div><p class="eyebrow">ACCOUNT SETTINGS</p><h1>My Profile</h1><p>Update your account information and security settings.</p></div></div>
+        <form id="adminProfileForm" class="student-panel profile-panel">
+          <h2>Account Details</h2>
+          <div class="form-grid">
+            <label>Full Name<input id="adminProfileName" required maxlength="100"></label>
+            <label>Email Address<input id="adminProfileEmail" type="email" required maxlength="150"></label>
+          </div>
+          <div class="form-actions"><button type="submit">Save Profile</button></div>
+          <p id="adminProfileMessage" role="status"></p>
+        </form>
+        <form id="adminPasswordForm" class="student-panel password-panel">
+          <h2>Change Password</h2>
+          <p class="profile-hint">Enter your current password before choosing a new one.</p>
+          <div class="form-grid">
+            <label>Current Password<input id="adminCurrentPassword" type="password" autocomplete="current-password" required></label>
+            <label>New Password<input id="adminNewPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+            <label>Confirm New Password<input id="adminConfirmPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+          </div>
+          <div class="form-actions"><button type="submit">Update Password</button></div>
+          <p id="adminPasswordMessage" role="status"></p>
+        </form>
+      </section>
     </main>
   </div>
 
@@ -108,12 +142,14 @@ function showSection(section) {
     overview: document.getElementById("overviewSection"),
     records: document.getElementById("recordsSection"),
     approvals: document.getElementById("approvalsSection"),
-    users: document.getElementById("usersSection")
+    users: document.getElementById("usersSection"),
+    profile: document.getElementById("profileSection")
   };
   Object.entries(sections).forEach(([key, element]) => { element.hidden = key !== section; });
   document.querySelectorAll(".sidebar-link[data-section]").forEach(button => {
     button.classList.toggle("active", button.dataset.section === section);
   });
+  if (section === "profile") loadAdminProfile();
 }
 
 async function loadStats() {
@@ -145,7 +181,7 @@ async function loadAllRecords() {
     populateRecordFilters();
     filterRecords();
   } catch (e) {
-    recordRows.innerHTML = `<tr><td colspan="5">${esc(e.message)}</td></tr>`;
+    recordRows.innerHTML = `<tr><td colspan="7">${esc(e.message)}</td></tr>`;
   }
 }
 
@@ -174,7 +210,45 @@ function filterRecords() {
     <td>${esc(p.requestedBy?.fullName || "Unknown student")}</td>
     <td>${esc(p.semester || "—")} / ${esc(p.academicYear || "—")}</td>
     <td>${badge(p.status)}</td><td>${fmt(p.createdAt)}</td>
-  </tr>`).join("") || "<tr><td colspan='5'>No matching petitions found.</td></tr>";
+    <td>${Number(p.participantCount) || 0}</td>
+    <td><button class="secondary" type="button" onclick="openRecordDetails('${p._id}')">View</button></td>
+  </tr>`).join("") || "<tr><td colspan='7'>No matching petitions found.</td></tr>";
+}
+
+async function openRecordDetails(id) {
+  const panel = document.getElementById("recordDetailPanel");
+  const rows = document.getElementById("recordParticipantRows");
+  const message = document.getElementById("recordDetailMessage");
+  panel.hidden = false;
+  rows.innerHTML = "<tr><td colspan='6'>Loading participants...</td></tr>";
+  message.textContent = "";
+  try {
+    const data = await api("/petitions/" + id);
+    const petition = data.petition;
+    document.getElementById("recordDetailTitle").textContent = `${petition.subjectCode} - ${petition.subjectName}`;
+    document.getElementById("recordParticipantCount").textContent = `${data.students.length} participant(s)`;
+    rows.innerHTML = data.students.map(student => {
+      const isSubmitter = String(student.userId || "") === String(petition.requestedBy?._id || "");
+      return `<tr>
+        <td>${esc(student.studentId || "—")}</td>
+        <td>${esc(student.studentName || "—")}</td>
+        <td>${esc(student.studentEmail || "—")}</td>
+        <td>${esc(student.program || "—")}</td>
+        <td>${esc(student.yearLevel ?? "—")}</td>
+        <td>${isSubmitter ? "Submitter" : "Participant"}</td>
+      </tr>`;
+    }).join("") || "<tr><td colspan='6'>No participants recorded.</td></tr>";
+  } catch (e) {
+    document.getElementById("recordDetailTitle").textContent = "Could not load participants";
+    document.getElementById("recordParticipantCount").textContent = "";
+    rows.innerHTML = "";
+    message.className = "msg";
+    message.textContent = e.message;
+  }
+}
+
+function closeRecordDetails() {
+  document.getElementById("recordDetailPanel").hidden = true;
 }
 
 async function loadPetitions() {
@@ -240,6 +314,69 @@ async function setRole(id, role) {
   try { await api(`/admin/users/${id}/role`, "PATCH", { role }); userMsg.className = "ok"; userMsg.textContent = "Role updated."; }
   catch (e) { userMsg.className = "msg"; userMsg.textContent = e.message; }
 }
+
+let currentAdminProfile = null;
+
+async function loadAdminProfile() {
+  const message = document.getElementById("adminProfileMessage");
+  try {
+    const result = await api("/auth/me");
+    currentAdminProfile = result.user;
+    document.getElementById("adminProfileName").value = result.user.fullName || "";
+    document.getElementById("adminProfileEmail").value = result.user.email || "";
+    message.className = "";
+    message.textContent = "";
+  } catch (e) {
+    message.className = "msg";
+    message.textContent = e.message;
+  }
+}
+
+document.getElementById("adminProfileForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const message = document.getElementById("adminProfileMessage");
+  const profile = currentAdminProfile || {};
+  try {
+    const result = await api("/auth/me", "PATCH", {
+      fullName: document.getElementById("adminProfileName").value,
+      email: document.getElementById("adminProfileEmail").value,
+      profilePicture: profile.profilePicture || "",
+      bio: profile.bio || "",
+      studentId: profile.studentId || "",
+      program: profile.program || "",
+      yearLevel: profile.yearLevel || ""
+    });
+    currentAdminProfile = result.user;
+    message.className = "ok";
+    message.textContent = "Profile updated successfully.";
+  } catch (e) {
+    message.className = "msg";
+    message.textContent = e.message;
+  }
+});
+
+document.getElementById("adminPasswordForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const message = document.getElementById("adminPasswordMessage");
+  const newPassword = document.getElementById("adminNewPassword").value;
+  if (newPassword !== document.getElementById("adminConfirmPassword").value) {
+    message.className = "msg";
+    message.textContent = "The new passwords do not match.";
+    return;
+  }
+  try {
+    const result = await api("/auth/me/password", "PATCH", {
+      currentPassword: document.getElementById("adminCurrentPassword").value,
+      newPassword
+    });
+    message.className = "ok";
+    message.textContent = result.message;
+    event.target.reset();
+  } catch (e) {
+    message.className = "msg";
+    message.textContent = e.message;
+  }
+});
 
 loadStats();
 loadPetitions();
