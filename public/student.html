@@ -370,6 +370,7 @@
         const friends = await api("/friends");
         document.getElementById("friendCount").textContent = friends.length;
         container.innerHTML = friends.map(friend => friendCard(friend,
+          '<button type="button" class="message-friend-button" onclick="showSection(\'messages\'); openConversation(\'' + friend._id + '\')">Message</button>' +
           '<button class="secondary friend-remove" type="button" onclick="removeFriend(\'' + friend._id + '\')">Remove</button>'
         )).join("") || '<p class="empty-state">You have not added any friends yet.</p>';
       } catch (error) { container.innerHTML = '<p class="msg">' + esc(error.message) + '</p>'; }
