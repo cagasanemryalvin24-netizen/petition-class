@@ -15,6 +15,7 @@ app.get("/", (req, res) => res.redirect("/login.html"));
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/petitions", require("./routes/petitions"));
 app.use("/api/notifications", require("./routes/notifications"));
+app.use("/api/friends", require("./routes/friends"));
 app.use("/api/admin", require("./routes/admin"));
 
 mongoose.connect(process.env.MONGO_URI)
