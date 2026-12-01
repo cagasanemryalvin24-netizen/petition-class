@@ -19,6 +19,16 @@ async function areFriends(userId, friendId) {
   }));
 }
 
+router.get("/unread-count", async (req, res) => {
+  try {
+    const count = await Message.countDocuments({ recipientId: req.user.id, readAt: null });
+    res.json({ count });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Could not load unread message count." });
+  }
+});
+
 router.get("/threads", async (req, res) => {
   try {
     const links = await FriendRequest.find({
@@ -61,7 +71,7 @@ router.get("/:friendId", async (req, res) => {
         { senderId: req.user.id, recipientId: req.params.friendId },
         { senderId: req.params.friendId, recipientId: req.user.id }
       ]
-    }).sort({ createdAt: -1 }).limit(100).populate("senderId", "fullName").lean();
+    }).sort({ createdAt: -1 }).limit(100).lean();
     await Message.updateMany(
       { senderId: req.params.friendId, recipientId: req.user.id, readAt: null },
       { $set: { readAt: new Date() } }
