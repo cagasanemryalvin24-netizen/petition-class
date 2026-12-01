@@ -509,6 +509,89 @@
       }
     }
 
+
+    async function loadConversations() {
+      const container = document.getElementById("conversationList");
+      try {
+        const conversations = await api("/messages/conversations");
+        container.innerHTML = "";
+        conversations.forEach(item => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "conversation-item" + (activeConversationId === String(item.friend._id) ? " active" : "");
+          button.addEventListener("click", () => openConversation(item.friend._id));
+          const name = document.createElement("strong");
+          name.textContent = item.friend.fullName;
+          const preview = document.createElement("small");
+          preview.textContent = item.lastMessage || "Start a conversation";
+          const unread = document.createElement("span");
+          unread.className = "conversation-unread";
+          unread.textContent = item.unreadCount || "";
+          button.append(name, preview, unread);
+          container.append(button);
+        });
+        if (!conversations.length) container.innerHTML = '<p class="empty-state">No conversations yet. Open Friends to message a classmate.</p>';
+        await loadUnreadMessageCount();
+      } catch (error) { container.textContent = error.message; }
+    }
+
+    async function loadUnreadMessageCount() {
+      try {
+        const result = await api("/messages/unread-count");
+        const badge = document.getElementById("messageUnreadCount");
+        badge.textContent = result.count;
+        badge.hidden = !result.count;
+      } catch (_) {}
+    }
+
+    async function openConversation(friendId) {
+      activeConversationId = String(friendId);
+      try {
+        const result = await api("/messages/conversations/" + friendId);
+        document.getElementById("chatHeader").textContent = result.friend.fullName;
+        const container = document.getElementById("chatMessages");
+        container.innerHTML = "";
+        result.messages.forEach(message => {
+          const item = document.createElement("div");
+          item.className = "chat-message" + (String(message.senderId) === currentUserId ? " mine" : "");
+          const body = document.createElement("p");
+          body.textContent = message.text;
+          const stamp = document.createElement("small");
+          stamp.textContent = fmt(message.createdAt);
+          item.append(body, stamp);
+          container.append(item);
+        });
+        if (!result.messages.length) container.innerHTML = '<p class="empty-state">No messages yet. Say hello!</p>';
+        container.scrollTop = container.scrollHeight;
+        document.getElementById("messageInput").disabled = false;
+        document.getElementById("sendMessageButton").disabled = false;
+        await loadConversations();
+      } catch (error) { document.getElementById("messagesStatus").textContent = error.message; }
+    }
+
+    document.getElementById("messageForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const input = document.getElementById("messageInput");
+      const text = input.value.trim();
+      if (!activeConversationId || !text) return;
+      const button = document.getElementById("sendMessageButton");
+      button.disabled = true;
+      try {
+        await api("/messages/conversations/" + activeConversationId, "POST", { text });
+        input.value = "";
+        await openConversation(activeConversationId);
+        document.getElementById("messagesStatus").textContent = "";
+      } catch (error) { document.getElementById("messagesStatus").textContent = error.message; }
+      finally { button.disabled = false; input.focus(); }
+    });
+
+    setInterval(() => {
+      if (!document.getElementById("messagesSection").hidden) {
+        if (activeConversationId) openConversation(activeConversationId);
+        else loadConversations();
+      }
+    }, 7000);
+
     async function loadPetitions() {
       try {
         const list = await api("/petitions/mine");
