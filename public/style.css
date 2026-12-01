@@ -329,3 +329,82 @@ body.admin-page { max-width:none; width:100%; margin:0; min-height:100vh; backgr
   .friend-card { align-items:flex-start; flex-wrap:wrap; }
   .friend-card-actions { width:100%; padding-left:54px; justify-content:flex-start; }
 }
+
+
+/* Petition friend invitations */
+.participant-panel {
+  margin: 18px 0;
+  padding: 17px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #fbfcff;
+}
+.participant-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.participant-panel-heading h3 { margin: 0 0 4px; color: var(--navy); font-size: 16px; }
+.participant-panel-heading p { margin: 0; color: var(--muted); font-size: 12px; }
+.participant-panel-heading button { flex: 0 0 auto; }
+.invite-friend-choices { display: grid; grid-template-columns: repeat(auto-fit,minmax(210px,1fr)); gap: 8px; }
+.invite-friend-option {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  margin: 0 !important;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  cursor: pointer;
+}
+.invite-friend-option input { width: auto; margin: 0 !important; }
+.invite-friend-option span strong,.invite-friend-option span small { display: block; }
+.invite-friend-option span strong { color: var(--navy); font-size: 13px; }
+.invite-friend-option span small { margin-top: 2px; font-size: 11px; font-weight: 400; }
+.selected-friend-list { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.selected-friend-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px 5px 11px;
+  border-radius: 20px;
+  background: #eaf0fb;
+  color: var(--navy);
+  font-size: 12px;
+  font-weight: 700;
+}
+.selected-friend-chip button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  background: #d7e2f5;
+  color: var(--navy);
+  line-height: 20px;
+}
+.selected-friend-chip button:hover { background: #c4d4ef; }
+.invitation-list { display: flex; flex-direction: column; }
+.invitation-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid #edf0f5;
+}
+.invitation-card:last-child { border-bottom: 0; }
+.invitation-card strong { color: var(--navy); font-size: 13px; }
+.invitation-card p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.invitation-actions { display: flex; flex: 0 0 auto; gap: 7px; }
+.invitation-actions button { padding: 7px 11px; font-size: 12px; }
+@media (max-width:620px) {
+  .participant-panel { padding: 13px; }
+  .participant-panel-heading { align-items: flex-start; }
+  .invitation-card { align-items: flex-start; flex-direction: column; }
+  .invitation-actions { width: 100%; }
+  .invitation-actions button { flex: 1; }
+}
