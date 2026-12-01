@@ -297,3 +297,35 @@ body.admin-page { max-width:none; width:100%; margin:0; min-height:100vh; backgr
   .admin-page .student-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .admin-quick-links { padding:14px; }
 }
+
+
+/* Student friends system */
+.friends-search-panel { margin-bottom:20px; }
+.friends-description { margin:0 0 12px; color:var(--muted); font-size:13px; }
+.friends-search-row { display:flex; gap:10px; align-items:center; }
+.friends-search-row input { flex:1; min-width:0; margin:0; }
+.friends-columns { display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:start; }
+.friends-list { display:flex; flex-direction:column; }
+.friend-card { display:flex; align-items:center; gap:12px; padding:13px 0; border-bottom:1px solid #edf0f5; }
+.friend-card:last-child { border-bottom:0; }
+.friend-avatar { width:42px; height:42px; flex:0 0 42px; border-radius:50%; object-fit:cover; background:#eaf0fb; }
+.friend-avatar-fallback { display:grid; place-items:center; color:var(--navy); font-weight:800; }
+.friend-card-info { min-width:0; flex:1; }
+.friend-card-info strong,.friend-card-info small { display:block; overflow-wrap:anywhere; }
+.friend-card-info strong { color:var(--navy); font-size:13px; }
+.friend-card-info small { margin-top:2px; font-size:11px; }
+.friend-card-info p { margin:4px 0 0; color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
+.friend-card-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; }
+.friend-card-actions button { padding:6px 9px; font-size:11px; }
+.request-pending,.friend-connected { color:var(--muted); font-size:11px; font-weight:700; white-space:nowrap; }
+.friend-connected { color:#047857; }
+.friends-count { display:inline-grid; place-items:center; min-width:27px; height:27px; padding:0 7px; border-radius:20px; background:#eaf0fb; color:var(--navy); font-size:12px; font-weight:800; }
+.friends-subheading { margin-top:17px; padding-top:13px; border-top:1px solid var(--line); }
+.friends-subheading h3 { margin:0 0 5px; }
+@media (max-width:900px) { .friends-columns { grid-template-columns:1fr; } }
+@media (max-width:620px) {
+  .friends-search-row { align-items:stretch; flex-direction:column; }
+  .friends-search-row button { width:100%; }
+  .friend-card { align-items:flex-start; flex-wrap:wrap; }
+  .friend-card-actions { width:100%; padding-left:54px; justify-content:flex-start; }
+}
