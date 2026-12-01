@@ -34,6 +34,7 @@
       <button class="sidebar-link" data-section="notifications" onclick="showSection('notifications')"><span>♧</span> Notifications <span id="sidebarUnread" class="sidebar-unread" hidden>0</span></button>
       <button class="sidebar-link" data-section="profile" onclick="showSection('profile')"><span>◎</span> My Profile</button>
       <button class="sidebar-link" data-section="friends" onclick="showSection('friends')"><span>♧</span> Friends</button>
+      <button class="sidebar-link" data-section="messages" onclick="showSection('messages')"><span>✉</span> Messages <span id="messageUnreadCount" class="sidebar-unread" hidden>0</span></button>
       <div class="sidebar-bottom">
         <div class="sidebar-help"><strong>Need an update?</strong><small>Check your petition history to follow its progress.</small></div>
         <button class="sidebar-link logout-link" type="button" onclick="logout()"><span>↪</span> Log out</button>
@@ -250,10 +251,10 @@
         savedProfilePicture = user.profilePicture || "";
         document.getElementById("profilePreview").src = savedProfilePicture || document.getElementById("profilePreview").src;
         document.getElementById("profileImage").value = "";
-        message.textContent = "";
+        message.contentContent = "";
       } catch (error) {
         message.className = "msg";
-        message.textContent = error.message;
+        message.contentContent = error.message;
       }
     }
 
@@ -285,13 +286,13 @@
       const message = document.getElementById("profileMessage");
       if (file.size > 5 * 1024 * 1024) {
         message.className = "msg";
-        message.textContent = "Choose an image up to 5 MB.";
+        message.contentContent = "Choose an image up to 5 MB.";
         event.target.value = "";
         return;
       }
       if (file.type && !file.type.startsWith("image/")) {
         message.className = "msg";
-        message.textContent = "Choose a valid image file.";
+        message.contentContent = "Choose a valid image file.";
         event.target.value = "";
         return;
       }
@@ -299,10 +300,10 @@
         savedProfilePicture = await resizeProfileImage(file);
         document.getElementById("profilePreview").src = savedProfilePicture;
         message.className = "";
-        message.textContent = "Image ready. Save your profile to apply the change.";
+        message.contentContent = "Image ready. Save your profile to apply the change.";
       } catch (error) {
         message.className = "msg";
-        message.textContent = error.message;
+        message.contentContent = error.message;
       }
     });
 
@@ -321,10 +322,10 @@
         });
         savedProfilePicture = result.user.profilePicture || "";
         message.className = "ok";
-        message.textContent = "Profile updated successfully.";
+        message.contentContent = "Profile updated successfully.";
       } catch (error) {
         message.className = "msg";
-        message.textContent = error.message;
+        message.contentContent = error.message;
       }
     });
 
@@ -334,7 +335,7 @@
       const newPassword = document.getElementById("newPassword").value;
       if (newPassword !== document.getElementById("confirmPassword").value) {
         message.className = "msg";
-        message.textContent = "The new passwords do not match.";
+        message.contentContent = "The new passwords do not match.";
         return;
       }
       try {
@@ -343,11 +344,11 @@
           newPassword
         });
         message.className = "ok";
-        message.textContent = result.message;
+        message.contentContent = result.message;
         event.target.reset();
       } catch (error) {
         message.className = "msg";
-        message.textContent = error.message;
+        message.contentContent = error.message;
       }
     });
 
@@ -409,29 +410,29 @@
     async function sendFriendRequest(userId) {
       try {
         const result = await api("/friends/requests/" + userId, "POST");
-        const message = document.getElementById("friendsMessage"); message.className = "ok"; message.textContent = result.message;
+        const message = document.getElementById("friendsMessage"); message.className = "ok"; message.contentContent = result.message;
         await searchStudents(); await loadFriendRequests();
       } catch (error) {
-        const message = document.getElementById("friendsMessage"); message.className = "msg"; message.textContent = error.message;
+        const message = document.getElementById("friendsMessage"); message.className = "msg"; message.contentContent = error.message;
       }
     }
     async function respondFriendRequest(requestId, action) {
       try {
         const result = await api("/friends/requests/" + requestId, "PATCH", { action });
-        const message = document.getElementById("friendsMessage"); message.className = "ok"; message.textContent = result.message;
+        const message = document.getElementById("friendsMessage"); message.className = "ok"; message.contentContent = result.message;
         await refreshFriends();
       } catch (error) {
-        const message = document.getElementById("friendsMessage"); message.className = "msg"; message.textContent = error.message;
+        const message = document.getElementById("friendsMessage"); message.className = "msg"; message.contentContent = error.message;
       }
     }
     async function removeFriend(friendId) {
       if (!confirm("Remove this student from your friends list?")) return;
       try {
         const result = await api("/friends/" + friendId, "DELETE");
-        const message = document.getElementById("friendsMessage"); message.className = "ok"; message.textContent = result.message;
+        const message = document.getElementById("friendsMessage"); message.className = "ok"; message.contentContent = result.message;
         await refreshFriends();
       } catch (error) {
-        const message = document.getElementById("friendsMessage"); message.className = "msg"; message.textContent = error.message;
+        const message = document.getElementById("friendsMessage"); message.className = "msg"; message.contentContent = error.message;
       }
     }
     document.getElementById("friendSearchInput").addEventListener("keydown", event => {
@@ -500,13 +501,13 @@
         const result = await api("/petitions/invitations/" + invitationId, "PATCH", { action });
         const message = document.getElementById("formMsg");
         message.className = "ok";
-        message.textContent = result.message;
+        message.contentContent = result.message;
         await loadPetitionInvitations();
         await loadNotes();
       } catch (error) {
         const message = document.getElementById("formMsg");
         message.className = "msg";
-        message.textContent = error.message;
+        message.contentContent = error.message;
       }
     }
 
@@ -514,7 +515,7 @@
     async function loadConversations() {
       const container = document.getElementById("conversationList");
       try {
-        const conversations = await api("/messages/conversations");
+        const conversations = await api("/messages/threads");
         container.innerHTML = "";
         conversations.forEach(item => {
           const button = document.createElement("button");
@@ -524,7 +525,7 @@
           const name = document.createElement("strong");
           name.textContent = item.friend.fullName;
           const preview = document.createElement("small");
-          preview.textContent = item.lastMessage || "Start a conversation";
+          preview.textContent = item.lastMessage ? item.lastMessage.content : "Start a conversation";
           const unread = document.createElement("span");
           unread.className = "conversation-unread";
           unread.textContent = item.unreadCount || "";
@@ -548,7 +549,7 @@
     async function openConversation(friendId) {
       activeConversationId = String(friendId);
       try {
-        const result = await api("/messages/conversations/" + friendId);
+        const result = await api("/messages/" + friendId);
         document.getElementById("chatHeader").textContent = result.friend.fullName;
         const container = document.getElementById("chatMessages");
         container.innerHTML = "";
@@ -556,7 +557,7 @@
           const item = document.createElement("div");
           item.className = "chat-message" + (String(message.senderId) === currentUserId ? " mine" : "");
           const body = document.createElement("p");
-          body.textContent = message.text;
+          body.textContent = message.content;
           const stamp = document.createElement("small");
           stamp.textContent = fmt(message.createdAt);
           item.append(body, stamp);
@@ -578,7 +579,7 @@
       const button = document.getElementById("sendMessageButton");
       button.disabled = true;
       try {
-        await api("/messages/conversations/" + activeConversationId, "POST", { text });
+        await api("/messages/" + activeConversationId, "POST", { content: text });
         input.value = "";
         await openConversation(activeConversationId);
         document.getElementById("messagesStatus").textContent = "";
@@ -700,7 +701,7 @@
       } catch (error) {
         const message = document.createElement("p");
         message.className = "msg";
-        message.textContent = error.message;
+        message.contentContent = error.message;
         detailEl.appendChild(message);
       }
     }
@@ -798,7 +799,7 @@
           listMessage.className = "ok";
           listMessage.textContent = "Petition resubmitted to the reviewer.";
         }
-      } catch (error) { message.className = "msg"; message.textContent = error.message; }
+      } catch (error) { message.className = "msg"; message.contentContent = error.message; }
       finally { submitButton.disabled = false; }
     });
 
