@@ -55,9 +55,13 @@ router.get("/me", requireAuth, async (req, res) => {
 
 router.patch("/me", requireAuth, async (req, res) => {
   try {
-    const { fullName, email, profilePicture, bio, program, yearLevel } = req.body;
+    const { fullName, email, profilePicture, bio, studentId, program, yearLevel } = req.body;
     if (!fullName?.trim() || !email?.trim())
       return res.status(400).json({ message: "Name and email are required." });
+    if (studentId != null && typeof studentId !== "string")
+      return res.status(400).json({ message: "Student ID must be text." });
+    if (studentId && studentId.trim().length > 50)
+      return res.status(400).json({ message: "Student ID must be 50 characters or fewer." });
     const normalizedEmail = email.trim().toLowerCase();
     const existing = await User.findOne({ email: normalizedEmail, _id: { $ne: req.user.id } });
     if (existing) return res.status(409).json({ message: "That email is already in use." });
@@ -72,6 +76,7 @@ router.patch("/me", requireAuth, async (req, res) => {
     const user = await User.findByIdAndUpdate(req.user.id, {
       fullName: fullName.trim(), email: normalizedEmail,
       profilePicture: picture, bio: (bio || "").trim().slice(0, 300),
+      studentId: (studentId || "").trim().slice(0, 50),
       program: (program || "").trim(), yearLevel: (yearLevel || "").trim()
     }, { new: true, runValidators: true }).select("-passwordHash -failedLogins -lockUntil");
     if (!user) return res.status(404).json({ message: "Account not found." });

@@ -85,7 +85,7 @@
             <div id="inviteFriendChoices" class="invite-friend-choices"><p class="empty-state">Loading your friends...</p></div>
             <div id="selectedFriendList" class="selected-friend-list"><p class="empty-state">No friends selected yet.</p></div>
           </div>
-          <label>Other Participating Students <span class="field-hint">(For classmates without an account: one per line, studentId, name, program, yearLevel)</span><textarea id="students" rows="4" placeholder="2024-0001, Juan Dela Cruz, BSIT, 3"></textarea></label>
+          <label>Other Participating Students <span class="field-hint">(You are added automatically. For classmates without an account, enter one per line: studentId, name, program, yearLevel.)</span><textarea id="students" rows="4" placeholder="2024-0001, Juan Dela Cruz, BSIT, 3"></textarea></label>
           <div id="petitionInvitationsPanel" class="participant-panel">
             <div class="participant-panel-heading"><div><h3>Petition Invitations</h3><p>Respond to invitations from your friends to join their petitions.</p></div><button class="secondary" type="button" onclick="loadPetitionInvitations()">Refresh</button></div>
             <div id="petitionInvitationList" class="invitation-list"><p class="empty-state">Loading invitations...</p></div>
@@ -130,6 +130,7 @@
           <div class="form-grid">
             <label>Full Name<input id="profileName" required maxlength="100"></label>
             <label>Email Address<input id="profileEmail" type="email" required maxlength="150"></label>
+            <label>Student ID <span class="field-hint">(Added to petitions you accept)</span><input id="profileStudentId" placeholder="e.g. 2024-0001" maxlength="50"></label>
             <label>Program<input id="profileProgram" placeholder="e.g. BS Information Technology" maxlength="100"></label>
             <label>Year Level<input id="profileYear" placeholder="e.g. 3rd Year" maxlength="30"></label>
           </div>
@@ -235,6 +236,7 @@
         const user = result.user;
         document.getElementById("profileName").value = user.fullName || "";
         document.getElementById("profileEmail").value = user.email || "";
+        document.getElementById("profileStudentId").value = user.studentId || "";
         document.getElementById("profileProgram").value = user.program || "";
         document.getElementById("profileYear").value = user.yearLevel || "";
         document.getElementById("profileBio").value = user.bio || "";
@@ -304,6 +306,7 @@
         const result = await api("/auth/me", "PATCH", {
           fullName: document.getElementById("profileName").value,
           email: document.getElementById("profileEmail").value,
+          studentId: document.getElementById("profileStudentId").value,
           program: document.getElementById("profileProgram").value,
           yearLevel: document.getElementById("profileYear").value,
           bio: document.getElementById("profileBio").value,

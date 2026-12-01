@@ -17,6 +17,29 @@ const fail = (res, e) => {
   res.status(500).json({ message: "Server error." });
 };
 
+function participantMatchesUser(participant, user) {
+  const studentId = String(participant.studentId || "").trim().toLowerCase();
+  const userStudentId = String(user.studentId || "").trim().toLowerCase();
+  if (studentId && userStudentId) return studentId === userStudentId;
+  const studentEmail = String(participant.studentEmail || "").trim().toLowerCase();
+  if (studentEmail) return studentEmail === user.email.toLowerCase();
+  return String(participant.studentName || "").trim().toLowerCase() === user.fullName.trim().toLowerCase() &&
+    String(participant.program || "").trim().toLowerCase() === String(user.program || "").trim().toLowerCase() &&
+    (Number.parseInt(participant.yearLevel, 10) || "") === (Number.parseInt(user.yearLevel, 10) || "");
+}
+
+function participantFromUser(user, petitionId) {
+  return {
+    petitionId,
+    userId: user._id,
+    studentId: user.studentId || "",
+    studentEmail: user.email,
+    studentName: user.fullName,
+    program: user.program,
+    yearLevel: Number.parseInt(user.yearLevel, 10) || undefined
+  };
+}
+
 // Student submits a petition
 router.post("/", requireRole("student"), async (req, res) => {
   try {
@@ -39,21 +62,24 @@ router.post("/", requireRole("student"), async (req, res) => {
       if (uniqueFriendIds.some(id => !acceptedIds.has(id)))
         return res.status(403).json({ message: "You can only invite students who are currently your friends." });
     }
+    const requester = await User.findById(req.user.id).select("fullName email studentId program yearLevel");
+    if (!requester) return res.status(404).json({ message: "Account not found." });
     const petition = await Petition.create({
       subjectCode, subjectName, semester, academicYear, reason, requestedBy: req.user.id
     });
-    const valid = students.filter(s => s && s.studentName);
-    if (valid.length)
-      await PetitionStudent.insertMany(valid.map(s => ({ ...s, petitionId: petition._id })));
+    const valid = students.filter(s => s && s.studentName && !participantMatchesUser(s, requester));
+    await PetitionStudent.insertMany([
+      participantFromUser(requester, petition._id),
+      ...valid.map(s => ({ ...s, petitionId: petition._id }))
+    ]);
     if (uniqueFriendIds.length) {
-      const inviter = await User.findById(req.user.id).select("fullName");
       const invitees = await User.find({ _id: { $in: uniqueFriendIds }, role: "student" }).select("_id fullName email");
       await PetitionInvitation.insertMany(invitees.map(user => ({
         petitionId: petition._id, inviterId: req.user.id, inviteeId: user._id
       })));
       await Notification.insertMany(invitees.map(user => ({
         userId: user._id, petitionId: petition._id,
-        message: (inviter?.fullName || "A student") + " invited you to join the petition for " + petition.subjectCode + ". Please accept or decline the invitation in Submit Petition."
+        message: requester.fullName + " invited you to join the petition for " + petition.subjectCode + ". Please accept or decline the invitation in Submit Petition."
       })));
     }
     res.status(201).json({ ...petition.toObject(), invitationsSent: uniqueFriendIds.length });
@@ -84,12 +110,12 @@ router.patch("/invitations/:invitationId", requireRole("student"), async (req, r
       return res.status(404).json({ message: "Invitation not found or already answered." });
 
     if (action === "accept") {
-      const user = await User.findById(req.user.id).select("fullName email program yearLevel");
+      const user = await User.findById(req.user.id).select("fullName email studentId program yearLevel");
       await PetitionStudent.updateOne(
         { petitionId: invitation.petitionId._id, userId: user._id },
         { $setOnInsert: {
           petitionId: invitation.petitionId._id, userId: user._id,
-          studentId: user.email, studentEmail: user.email,
+          studentId: user.studentId || "", studentEmail: user.email,
           studentName: user.fullName, program: user.program,
           yearLevel: Number.parseInt(user.yearLevel, 10) || undefined
         } },
@@ -163,10 +189,16 @@ router.patch("/:id/resubmit", requireRole("student"), async (req, res) => {
     if (petition.status !== "Returned")
       return res.status(400).json({ message: "Only returned petitions can be edited and resubmitted." });
 
-    const validStudents = students.filter(s => s && typeof s.studentName === "string" && s.studentName.trim());
+    const requester = await User.findById(req.user.id).select("fullName email studentId program yearLevel");
+    if (!requester) return res.status(404).json({ message: "Account not found." });
+    const validStudents = students.filter(s =>
+      s && typeof s.studentName === "string" && s.studentName.trim() && !participantMatchesUser(s, requester)
+    );
     await PetitionStudent.deleteMany({ petitionId: petition._id });
-    if (validStudents.length)
-      await PetitionStudent.insertMany(validStudents.map(s => ({ ...s, petitionId: petition._id })));
+    await PetitionStudent.insertMany([
+      participantFromUser(requester, petition._id),
+      ...validStudents.map(s => ({ ...s, petitionId: petition._id }))
+    ]);
 
     petition.subjectCode = subjectCode.trim();
     petition.subjectName = subjectName.trim();

@@ -5,6 +5,7 @@ const userSchema = new mongoose.Schema({
   passwordHash: { type: String, required: true },
   profilePicture: { type: String, default: "" },
   bio: { type: String, default: "", maxlength: 300 },
+  studentId: { type: String, default: "", trim: true, maxlength: 50 },
   program: { type: String, default: "" },
   yearLevel: { type: String, default: "" },
   role: { type: String, enum: ["student", "reviewer", "admin"], default: "student" },
