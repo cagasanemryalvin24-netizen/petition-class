@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Login - Petition System</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Login - Petition System</title>
 <link rel="stylesheet" href="style.css"></head>
 <body class="auth">
 <div class="logo">P</div>
@@ -7,12 +7,25 @@
 <p class="sub">Sign in to continue</p>
 <form id="loginForm">
   <input id="email" type="email" placeholder="Email" required>
-  <input id="password" type="password" placeholder="Password" required>
+    <div class="password-field">
+      <input id="password" type="password" placeholder="Password" autocomplete="current-password" required>
+      <button id="togglePassword" class="password-toggle" type="button" aria-controls="password" aria-label="Show password" aria-pressed="false">Show</button>
+    </div>
   <button type="submit">Log in</button>
   <p id="msg" class="msg"></p>
   <p>No account? <a href="register.html">Register</a></p>
 </form>
 <script>
+document.getElementById("togglePassword").addEventListener("click", () => {
+  const passwordInput = document.getElementById("password");
+  const toggleButton = document.getElementById("togglePassword");
+  const isVisible = passwordInput.type === "text";
+  passwordInput.type = isVisible ? "password" : "text";
+  toggleButton.textContent = isVisible ? "Show" : "Hide";
+  toggleButton.setAttribute("aria-label", isVisible ? "Show password" : "Hide password");
+  toggleButton.setAttribute("aria-pressed", String(!isVisible));
+});
+
 document.getElementById("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const res = await fetch("/api/auth/login", {
